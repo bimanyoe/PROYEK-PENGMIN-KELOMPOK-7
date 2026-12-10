@@ -248,7 +248,7 @@ function safetyRail(x1, x2, z, y = 1.15) {
   addBeam(root, [x1, y - 0.55, z], [x2, y - 0.55, z], 0.035, M.yellow);
   for (let x = x1; x <= x2; x += 1.8) addBeam(root, [x, 0.12, z], [x, y, z], 0.04, M.yellow);
 }
-function makeTruck(x, z, scale = 1, moving = false, reverse = false) {
+function makeTruck(x, z, scale = 1, moving = false, reverse = false, stage = 0) {
   const group = new THREE.Group(); root.add(group);
   const body = new THREE.Group(); group.add(body);
   addBox(body, 0, 0.88, 0, 3.3 * scale, 0.72 * scale, 1.65 * scale, M.yellow);
