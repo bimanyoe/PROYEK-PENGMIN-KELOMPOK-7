@@ -1,79 +1,665 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
-const host=document.getElementById('viewport');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x101e2b);scene.fog=new THREE.Fog(0x101e2b,38,90);
-const camera=new THREE.PerspectiveCamera(42,1,.1,180);camera.position.set(28,25,34);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;host.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=13;controls.maxDistance=70;
-scene.add(new THREE.HemisphereLight(0xb8d8e8,0x29313a,2.1));const sun=new THREE.DirectionalLight(0xffe3c2,3.0);sun.position.set(-18,32,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;scene.add(sun);
-const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-const M={ground:mat(0x26333b),concrete:mat(0x68747a),steel:mat(0x87969d,.42,.72),dark:mat(0x263b49,.5,.6),blue:mat(0x426e88,.5,.5),yellow:mat(0xe0a83d,.6,.25),ore:mat(0x8b6548),ore2:mat(0x604a3c),coal:mat(0x292a2b),white:mat(0xc7d1d4),red:mat(0xb84e43),brick:mat(0x9d4c36),green:mat(0x3d9877),glass:new THREE.MeshStandardMaterial({color:0x6c9ba7,roughness:.25,metalness:.3,transparent:true,opacity:.65}),glow:new THREE.MeshStandardMaterial({color:0xff7a28,emissive:0xff4b0a,emissiveIntensity:2.4,roughness:.3})};
-const root=new THREE.Group();scene.add(root);
-function box(parent,x,y,z,w,h,d,material,opts={}){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);if(opts.name){o.userData={name:opts.name,desc:opts.desc||'',stage:opts.stage||0};pickables.push(o)}return o}
-function cyl(parent,x,y,z,rt,rb,h,material,rot=0){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),material);o.position.set(x,y,z);o.rotation.z=rot;o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-function sphere(parent,x,y,z,sx,sy,sz,material){const o=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o}
-function line(parent,a,b,r,material){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),material);o.position.copy(A.add(B).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());parent.add(o);return o}
-const pickables=[],animated=[],particles=[],labels=[];
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(90,60),M.ground);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;root.add(ground);
-const slab=box(root,0,-.02,0,66,.22,35,M.concrete);slab.receiveShadow=true;
-for(let x=-31;x<=31;x+=2)for(let z=-16;z<=16;z+=2){const p=box(root,x,.096,z,1.94,.012,1.94,mat(0x748087));p.material.transparent=true;p.material.opacity=.12}
-function zone(x,z,w,d,color){const g=new THREE.Mesh(new THREE.BoxGeometry(w,.035,d),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.09,wireframe:true}));g.position.set(x,.16,z);root.add(g);const edges=new THREE.EdgesGeometry(new THREE.BoxGeometry(w,.04,d));const e=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color,transparent:true,opacity:.65}));e.position.set(x,.16,z);root.add(e)}
-zone(-21,0,19,29,0x6ab9d2);zone(0,0,20,29,0xe6a15a);zone(22,0,19,29,0xd86d5d);
-function label(text,x,y,z,color='#d9e9ee'){const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='rgba(8,20,30,.78)';ctx.fillRect(0,0,512,96);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.strokeRect(2,2,508,92);ctx.fillStyle=color;ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.fillText(text,256,61);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(4.2,.8),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));mesh.position.set(x,y,z);mesh.rotation.x=-.18;root.add(mesh);labels.push(mesh)}
-function stockpile(x,z,sx,sz,material=M.ore){for(let i=0;i<14;i++){const px=x+(Math.random()-.5)*sx*.85,pz=z+(Math.random()-.5)*sz*.85,scale=.35+Math.random()*.75;sphere(root,px,.35*scale,pz,scale,.5*scale,scale,material)}sphere(root,x,.5,z,sx*.42,.8,sz*.42,material)}
-function conveyor(a,b,width=.85,material=M.dark){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),len=d.length(),g=new THREE.Group();g.position.copy(A.clone().add(B).multiplyScalar(.5));g.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),d.clone().normalize());root.add(g);box(g,0,0,0,width*.22,.38,len,M.steel);box(g,0,.25,0,width,.12,len,M.dark);box(g,0,.34,0,width*.72,.08,len,material);for(let i=0;i<Math.floor(len*1.7);i++){const z=-len/2+i*len/Math.floor(len*1.7);const r=cyl(g,0,.08,z,.07,.07,width*1.08,M.steel,Math.PI/2);r.rotation.z=Math.PI/2}line(root,[a[0],a[1]-.1,a[2]],[a[0],.08,a[2]],.08,M.steel);line(root,[b[0],b[1]-.1,b[2]],[b[0],.08,b[2]],.08,M.steel);return g}
-function machine(name,desc,x,z,w=2.5,h=1.5,d=2,stage=0,color=M.blue){const base=box(root,x,.55,z,w,.8,d,M.dark,{name,desc,stage});box(root,x,1.08,z,w*.85,.22,d*.85,color);for(const dx of [-w*.36,w*.36])for(const dz of [-d*.36,d*.36])cyl(root,x+dx,.28,z+dz,.12,.12,.5,M.steel);label(name.toUpperCase(),x,3,z+1.9,stage===0?'#91d5e2':stage===1?'#efb66d':'#e98d7d');return base}
-function building(x,z,w,h,d,color=0x647c88){box(root,x,h/2,z,w,h,d,mat(color,.75,.2));const roof=box(root,x,h+.12,z,w+.5,.22,d+.5,M.dark);for(let i=-w/2+.5;i<w/2;i+=1.3)line(root,[x+i,h+.2,z-d/2],[x+i,h+.2,z+d/2],.035,M.steel)}
-// Stage 1: ore reception, stockpiles, truck, hopper, crushers and screens
-stockpile(-27,-8,4,4);stockpile(-23,7,4.4,3.8);label('ROM SAPROLITE',-27,4,-8,'#a6d5e2');
-building(-19,8,6,4,5,0x607784);label('STOCKPILE SHED',-19,5.7,8,'#a6d5e2');
-function truck(x,z){const g=new THREE.Group();root.add(g);box(g,x,.65,z,2.6,.65,1.35,M.yellow);box(g,x-.1,1.25,z,1.35,.85,1.3,M.yellow);box(g,x-.12,1.32,z+.68,.95,.55,.04,M.glass);const bed=box(g,x+.75,1.35,z,1.15,.65,1.25,M.ore);bed.rotation.z=-.12;for(const dx of [-.8,.8])for(const dz of [-.65,.65]){cyl(g,x+dx,.35,z+dz,.34,.34,.18,M.dark,Math.PI/2);cyl(g,x+dx,.35,z+dz*1.04,.17,.17,.19,M.steel,Math.PI/2)}g.userData.wheels=g.children.filter(c=>c.geometry.type==='CylinderGeometry');animated.push({type:'truck',obj:g,base:x,z,phase:Math.random()*6.28});g.traverse(o=>{if(o.isMesh)o.userData={name:'Loading & Transport Truck',desc:'Hauls ROM saprolite from the receiving area to the stockpile and ROM hopper.',stage:0};if(o.isMesh)pickables.push(o)});return g}
-const haul=truck(-25,-13);machine('ROM Hopper','Receives run-of-mine saprolite before controlled feeding.',-17,-9,2.3,2,2,0,M.steel);box(root,-17,1.7,-9,1.5,1,.15,M.ore);
-machine('Apron Feeder','Meters ore from the ROM hopper to the primary crusher.',-14,-9,2.4,1,1.7,0,M.yellow);
-machine('Jaw Crusher','Primary size reduction of saprolite before screening.',-10,-8,2.6,2,2.2,0,M.yellow);
-machine('Vibrating Screen','Separates undersize product from oversize material for recycle.',-5,-8,2.6,1.4,2.3,0,M.steel);
-conveyor([-17,1.1,-9],[-14,1.0,-9]);conveyor([-12.8,1.2,-8],[-11.2,1.2,-8]);conveyor([-8.7,1.2,-8],[-6.5,1.2,-8]);conveyor([-4,1.1,-8],[ -1,1.1,-8]);
-conveyor([-5,1.8,-6],[-9,1.8,-4.5],.65,M.ore);label('OVERSIZE / RECYCLE',-8,3,-3.5,'#a6d5e2');label('UNDERSIZE TO DRYER',-1,3,-9,'#a6d5e2');
-for(let i=0;i<8;i++){const p=sphere(root,-4+i*.3,1.3,-8,.12,.1,.12,M.ore);particles.push({obj:p,path:[[ -4,1.35,-8],[-1,1.35,-8],[1,1.35,-8],[4,1.35,-8]],offset:i/8})}
-// Stage 2: dryer, coal, kiln, ESP stack
-function drum(name,desc,x,z,len,r,angle,stage){const g=new THREE.Group();g.position.set(x,2.1,z);g.rotation.z=angle;root.add(g);const body=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,32,1,true),M.steel);body.rotation.x=Math.PI/2;body.castShadow=true;g.add(body);const inner=new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r*.9,len*.94,24,1,true),M.dark);inner.rotation.x=Math.PI/2;g.add(inner);for(const zz of [-len*.32,len*.32]){const ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.04,.12,8,32),M.yellow);ring.position.z=zz;g.add(ring)}for(let i=0;i<2;i++){const support=box(root,x,1.05,z+(i?1:-1)*len*.3,1.1,.45,1.2,M.dark);cyl(root,x,1.15,z+(i?1:-1)*len*.3,.27,.27,1.35,M.steel,Math.PI/2)}g.userData={name,desc,stage};pickables.push(body);animated.push({type:'drum',obj:g});label(name.toUpperCase(),x,4.4,z+2.5,stage===1?'#efb66d':'#e98d7d');return g}
-drum('Rotary Dryer','Dries saprolite and reduces moisture to approximately 20% before calcining.',-1,1,7,1.05,.12,1);
-machine('Coal Feeding System','Feeds coal as a reductant and fuel into the rotary kiln.',3,-7,2.3,1.4,2,1,M.coal);stockpile(3,-10,2,2,M.coal);
-drum('Rotary Kiln','High-temperature calcination of dried ore at approximately 800–1,000 °C.',7,1,8,1.25,.1,1);
-const flame=sphere(root,11.1,1.8,1,.8,.55,.6,M.glow);animated.push({type:'glow',obj:flame});
-building(1,10,5,4,3,0x536c78);label('ESP & STACK',1,6,10,'#efb66d');
-box(root,1,3.4,10,3,2.4,2,M.white,{name:'ESP & Stack',desc:'Electrostatic precipitator captures dust from kiln exhaust gas before discharge through the stack.',stage:1});cyl(root,2.8,5.3,10,.55,.55,5,M.white);cyl(root,2.8,8,10,.55,.55,1.2,M.red);cyl(root,2.8,9,10,.55,.55,1.2,M.white);
-conveyor([-1,1.2,-8],[-1,1.2,-3]);conveyor([-1,1.4,-1],[3,1.4,1],.8,M.ore);conveyor([4,1.4,1],[6,1.4,1],.8,M.ore);
-// Stage 3
-building(16,7,7,5,5,0x596d79);machine('Electric Furnace','Smelts hot calcine at approximately 1,500–1,600 °C to produce molten ferronickel.',17,1,4,3.3,4,2,M.dark);
-cyl(root,17,3.8,1,1.7,1.9,1.1,M.steel);for(let i=0;i<4;i++){cyl(root,15.7+i*.85,5.2,1,.22,.22,2.5,M.dark);sphere(root,15.7+i*.85,4,1,.28,.5,.28,M.glow)}
-const molten=box(root,18.8,2.2,1.5,1.3,.18,.65,M.glow);animated.push({type:'glow',obj:molten});
-machine('Refining / Ladle','Refines molten ferronickel to adjust composition and remove impurities.',23,-2,2.2,2.3,2.3,2,M.steel);cyl(root,23,1.9,-2,1,.85,1.7,M.steel);
-machine('Casting / Granulation','Casts refined molten metal into solid product or granulated material.',25,7,3,1.4,2.2,2,M.blue);building(28,-6,6,3.4,5,0x4c687b);label('PRODUCT WAREHOUSE',28,5,-6,'#e98d7d');
-box(root,28,1.9,-6,4,.18,2,M.green,{name:'Nickel Pig Iron Product',desc:'Final Nickel Pig Iron product from the RKEF process. Flowsheet reference: 13.4% Ni and 321,528 t/year.',stage:2});
-conveyor([19,1.5,1],[22,1.5,-1],.8,M.glow);conveyor([24,1.4,-2],[25,1.4,5],.8,M.dark);conveyor([26,1.4,7],[28,1.4,-4],.9,M.green);
-label('MOLTEN FERRONICKEL',20,4,3,'#ffb27b');label('NICKEL PIG IRON',28,3,-3,'#8ee1b6');
-// ladle trolley and ship/port concept
-const ship=box(root,29,.55,12,6,.8,2.3,M.dark,{name:'Product Loading / Port',desc:'Finished NPI is transferred to storage and prepared for shipment.',stage:2});box(root,29,1.1,12,3,.8,1.6,M.blue);
-for(let i=0;i<4;i++)box(root,26+i*1.5,1.5,12,.9,.7,1.4,M.yellow);
-label('PRODUCT DISPATCH',28,3,14,'#e98d7d');
-function particlePath(points,offset){const p=sphere(root,points[0][0],points[0][1],points[0][2],.13,.13,.13,M.ore);particles.push({obj:p,path:points,offset});}
-const paths=[ [[-4,1.5,-8],[-1,1.5,-8],[-1,1.5,-3],[-1,1.5,0]], [[-1,1.5,0],[3,1.5,1],[6,1.5,1],[7,1.5,1]], [[7,1.5,1],[12,1.5,1],[16,1.5,1],[17,1.5,1]], [[17,1.5,1],[20,1.5,0],[23,1.5,-2],[25,1.5,5],[28,1.5,-4]] ];
-paths.forEach((p,k)=>{for(let i=0;i<9;i++)particlePath(p,i/9+k*.13)});
-const raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2();let selectedStage=0,playing=false,speed=1,elapsed=0;
-function select(obj){const data=obj.userData;if(!data.name)return;document.getElementById('selTitle').textContent=data.name;document.getElementById('selDesc').textContent=data.desc||'Industrial process equipment.';document.getElementById('selTag').textContent=['ORE PREPARATION','DRYING & CALCINING','SMELTING & REFINING'][data.stage??0];document.getElementById('selection').classList.add('show');document.querySelectorAll('.stage').forEach((b,i)=>b.classList.toggle('active',i===(data.stage??0)))}
-renderer.domElement.addEventListener('pointerdown',e=>{const r=renderer.domElement.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-(e.clientY-r.top)/r.height*2+1;raycaster.setFromCamera(mouse,camera);const hits=raycaster.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.name)o=o.parent;if(o)select(o)}});
-document.getElementById('closeSelection').onclick=()=>document.getElementById('selection').classList.remove('show');
-function setPlaying(v){playing=v;document.getElementById('runStatus').textContent=v?'Simulation running':'Simulation paused';document.getElementById('runIndicator').textContent=v?'▶':'Ⅱ';document.getElementById('playBtn').classList.toggle('active',v)}
-document.getElementById('playBtn').onclick=()=>setPlaying(true);document.getElementById('pauseBtn').onclick=()=>setPlaying(false);document.getElementById('restartBtn').onclick=()=>{elapsed=0;setPlaying(false);controls.reset();camera.position.set(28,25,34)};
-document.getElementById('resetView').onclick=()=>{camera.position.set(28,25,34);controls.target.set(0,0,0);controls.update()};
-document.getElementById('speed').oninput=e=>{speed=+e.target.value;document.getElementById('speedValue').textContent=speed.toFixed(1)+'×'};
-document.querySelectorAll('.stage').forEach(b=>b.onclick=()=>{selectedStage=+b.dataset.stage;document.querySelectorAll('.stage').forEach((x,i)=>x.classList.toggle('active',i===selectedStage));const targets=[[-21,0,23,22],[0,0,23,22],[22,0,24,24]];const t=targets[selectedStage];controls.target.set(t[0],0,t[1]);camera.position.set(t[0]+t[2],t[3],t[1]+t[2]*.85)});
-document.getElementById('labelsToggle').onchange=e=>labels.forEach(o=>o.visible=e.target.checked);
-document.getElementById('particlesToggle').onchange=e=>particles.forEach(o=>o.obj.visible=e.target.checked);
-document.getElementById('zonesToggle').onchange=e=>root.children.filter(o=>o.isLineSegments||o.material?.wireframe).forEach(o=>o.visible=e.target.checked);
-const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(playing)elapsed+=dt*speed;animated.forEach(a=>{if(a.type==='drum'&&playing)a.obj.rotation.z+=dt*speed*.12;if(a.type==='glow')a.obj.material.emissiveIntensity=playing?2+Math.sin(elapsed*8)*.8:1.2;if(a.type==='truck'&&playing){a.obj.position.x=a.base+Math.sin(elapsed*.22+a.phase)*1.5;a.obj.rotation.y=Math.sin(elapsed*.22+a.phase)*.035}});particles.forEach(p=>{const n=p.path.length-1,t=(elapsed*.12+p.offset)%1*n,i=Math.floor(t),f=t-i,A=p.path[i],B=p.path[Math.min(i+1,n)];p.obj.position.set(THREE.MathUtils.lerp(A[0],B[0],f),THREE.MathUtils.lerp(A[1],B[1],f)+Math.sin(elapsed*5+p.offset*10)*.05,THREE.MathUtils.lerp(A[2],B[2],f))});controls.update();renderer.render(scene,camera)}
-function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
-window.addEventListener('resize',resize);resize();document.getElementById('loading').style.display='none';animate();
+const host = document.getElementById('viewport');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9eafb7);
+scene.fog = new THREE.Fog(0x9eafb7, 90, 180);
+
+const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 260);
+camera.position.set(48, 42, 57);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+host.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.055;
+controls.maxPolarAngle = Math.PI * 0.485;
+controls.minDistance = 13;
+controls.maxDistance = 125;
+controls.screenSpacePanning = true;
+
+scene.add(new THREE.HemisphereLight(0xeaf5fa, 0x68727a, 2.0));
+const sun = new THREE.DirectionalLight(0xfff0d9, 3.0);
+sun.position.set(-32, 62, 28);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -75;
+sun.shadow.camera.right = 75;
+sun.shadow.camera.top = 75;
+sun.shadow.camera.bottom = -75;
+sun.shadow.bias = -0.00025;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xb5d9ee, 0.8);
+fill.position.set(35, 24, -35);
+scene.add(fill);
+
+const mat = (color, roughness = 0.72, metalness = 0.15, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const M = {
+  ground: mat(0x7b898b, 0.96), concrete: mat(0x9ba5a5, 0.92),
+  road: mat(0x39444a, 0.95), roadLine: mat(0xe7d8a0, 0.8),
+  steel: mat(0x87969d, 0.38, 0.72), darkSteel: mat(0x35434b, 0.48, 0.72),
+  blue: mat(0x477b94, 0.48, 0.5), blueLight: mat(0x77a9bc, 0.45, 0.4),
+  yellow: mat(0xe4b13e, 0.58, 0.28), yellowDark: mat(0x9d7224, 0.62, 0.35),
+  ore: mat(0x8b684e, 0.98), oreLight: mat(0xb38a62, 0.96),
+  oreDark: mat(0x5d4738, 0.98), coal: mat(0x25292b, 0.96),
+  white: mat(0xd4dcdd, 0.5, 0.32), red: mat(0xb74b42, 0.56, 0.3),
+  refractory: mat(0x6d4a3b, 0.9), green: mat(0x3f9a78, 0.55, 0.24),
+  glass: new THREE.MeshStandardMaterial({ color: 0x78aebc, roughness: 0.22, metalness: 0.25, transparent: true, opacity: 0.58 }),
+  hot: new THREE.MeshStandardMaterial({ color: 0xff8a32, emissive: 0xff4b0a, emissiveIntensity: 2.6, roughness: 0.28 }),
+  molten: new THREE.MeshStandardMaterial({ color: 0xffb13c, emissive: 0xff5b08, emissiveIntensity: 3.0, roughness: 0.22 }),
+  gas: new THREE.MeshBasicMaterial({ color: 0x8cb4c7, transparent: true, opacity: 0.75 }),
+  zoneBlue: new THREE.MeshBasicMaterial({ color: 0x4d9ec0, transparent: true, opacity: 0.105, side: THREE.DoubleSide }),
+  zoneOrange: new THREE.MeshBasicMaterial({ color: 0xe6a05a, transparent: true, opacity: 0.105, side: THREE.DoubleSide }),
+  zoneRed: new THREE.MeshBasicMaterial({ color: 0xd76e61, transparent: true, opacity: 0.105, side: THREE.DoubleSide })
+};
+
+const root = new THREE.Group();
+scene.add(root);
+const labelGroup = new THREE.Group();
+const flowGroup = new THREE.Group();
+const facilityLabelGroup = new THREE.Group();
+root.add(labelGroup, flowGroup, facilityLabelGroup);
+
+const pickables = [];
+const animated = [];
+const flowParticles = [];
+const equipmentLabels = [];
+const facilityLabels = [];
+const flowObjects = [];
+const zoneObjects = [];
+
+function addMesh(parent, geometry, material, position, rotation = null, cast = true) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(position[0], position[1], position[2]);
+  if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+  mesh.castShadow = cast;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+function addBox(parent, x, y, z, w, h, d, material, rotation = null) {
+  return addMesh(parent, new THREE.BoxGeometry(w, h, d), material, [x, y, z], rotation);
+}
+function addCylinder(parent, x, y, z, top, bottom, height, material, rotation = null, radial = 24) {
+  return addMesh(parent, new THREE.CylinderGeometry(top, bottom, height, radial), material, [x, y, z], rotation);
+}
+function addSphere(parent, x, y, z, sx, sy, sz, material) {
+  const mesh = addMesh(parent, new THREE.SphereGeometry(1, 16, 12), material, [x, y, z]);
+  mesh.scale.set(sx, sy, sz);
+  return mesh;
+}
+function addBeam(parent, a, b, radius, material) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const delta = B.clone().sub(A);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, delta.length(), 8), material);
+  mesh.position.copy(A.add(B).multiplyScalar(0.5));
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+function addPipe(points, radius, material, parent = root, opacity = 1) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, points.length * 10), radius, 10, false), material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  if (opacity < 1) {
+    mesh.material = material.clone();
+    mesh.material.transparent = true;
+    mesh.material.opacity = opacity;
+  }
+  parent.add(mesh);
+  return mesh;
+}
+function addLabel(text, x, y, z, color = '#e7f2f4', facility = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(11,25,35,0.86)';
+  ctx.beginPath();
+  ctx.roundRect(5, 5, 630, 118, 16);
+  ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.font = '700 37px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text.toUpperCase(), 320, 65, 590);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  sprite.position.set(x, y, z);
+  sprite.scale.set(Math.max(3.2, Math.min(7.2, text.length * 0.21)), 0.72, 1);
+  (facility ? facilityLabelGroup : labelGroup).add(sprite);
+  (facility ? facilityLabels : equipmentLabels).push(sprite);
+  return sprite;
+}
+function equipment(name, description, stage, x, z, data = {}) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.userData.info = { name, description, stage, temperature: data.temperature || 'Tidak dicantumkan pada flowsheet', capacity: data.capacity || 'Tidak dicantumkan pada flowsheet', note: data.note || '' };
+  root.add(group);
+  pickables.push(group);
+  const color = ['#a9d9e7', '#f2bd7b', '#ef998b'][stage];
+  addLabel(name, x, data.labelY || 5.2, z + (data.labelZ || 2.5), color);
+  return group;
+}
+function facility(name, x, y, z) {
+  addLabel(name, x, y, z, '#c8d9e0', true);
+}
+function makeZone(x, z, width, depth, material, edgeColor) {
+  const plane = addMesh(root, new THREE.PlaneGeometry(width, depth), material, [x, 0.025, z], [-Math.PI / 2, 0, 0], false);
+  zoneObjects.push(plane);
+  const edge = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(width, 0.04, depth)),
+    new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.72 })
+  );
+  edge.position.set(x, 0.05, z);
+  root.add(edge); zoneObjects.push(edge);
+  return plane;
+}
+function createConveyorSegment(a, b, width = 1.1, beltMaterial = M.darkSteel) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const delta = B.clone().sub(A);
+  const length = delta.length();
+  const group = new THREE.Group();
+  group.position.copy(A.clone().add(B).multiplyScalar(0.5));
+  group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), delta.clone().normalize());
+  root.add(group);
+  addBox(group, 0, 0, 0, width, 0.22, length, M.darkSteel);
+  addBox(group, 0, 0.16, 0, width * 0.78, 0.08, length * 0.96, beltMaterial);
+  for (const side of [-1, 1]) {
+    addBox(group, side * width * 0.48, 0.28, 0, 0.08, 0.28, length, M.steel);
+    for (const zz of [-length * 0.36, length * 0.36]) {
+      addBeam(group, [side * width * 0.4, -0.08, zz], [side * width * 0.4, -0.88, zz], 0.055, M.steel);
+      addBeam(group, [side * width * 0.4, -0.88, zz], [0, -0.88, zz], 0.045, M.steel);
+    }
+  }
+  const rollers = [];
+  const count = Math.max(3, Math.floor(length / 1.15));
+  for (let i = 0; i <= count; i++) {
+    const zz = -length / 2 + length * i / count;
+    const roller = addCylinder(group, 0, -0.09, zz, 0.075, 0.075, width * 0.92, M.steel, [0, 0, Math.PI / 2], 12);
+    rollers.push(roller);
+  }
+  animated.push({ type: 'rollers', objects: rollers });
+  return group;
+}
+function conveyorPath(points, width = 1.1, beltMaterial = M.darkSteel) {
+  const segments = [];
+  for (let i = 0; i < points.length - 1; i++) segments.push(createConveyorSegment(points[i], points[i + 1], width, beltMaterial));
+  return segments;
+}
+function addFlow(points, color, count = 12, speed = 0.12, radius = 0.14) {
+  const path = points.map(p => new THREE.Vector3(...p));
+  const curve = new THREE.CatmullRomCurve3(path);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.045, 6, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5 }));
+  flowGroup.add(tube); flowObjects.push(tube);
+  for (let i = 0; i < count; i++) {
+    const particle = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 8), new THREE.MeshBasicMaterial({ color }));
+    flowGroup.add(particle);
+    flowParticles.push({ mesh: particle, curve, offset: i / count, speed });
+  }
+  const arrowPoints = curve.getPoints(12);
+  for (let i = 2; i < arrowPoints.length - 1; i += 4) {
+    const p = arrowPoints[i], tangent = curve.getTangentAt(i / (arrowPoints.length - 1)).normalize();
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 8), new THREE.MeshBasicMaterial({ color }));
+    arrow.position.copy(p);
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+    flowGroup.add(arrow); flowObjects.push(arrow);
+  }
+}
+function stockpile(x, z, sx, sz, material = M.ore, seed = 1) {
+  const mound = addSphere(root, x, 0.72, z, sx * 0.48, 1.05, sz * 0.48, material);
+  mound.scale.y = 0.92;
+  let state = seed;
+  const rand = () => { state = (state * 9301 + 49297) % 233280; return state / 233280; };
+  for (let i = 0; i < 34; i++) {
+    const px = x + (rand() - 0.5) * sx * 0.9;
+    const pz = z + (rand() - 0.5) * sz * 0.9;
+    const size = 0.18 + rand() * 0.42;
+    addSphere(root, px, 0.18 + rand() * 0.18, pz, size * 1.25, size * 0.7, size, i % 3 ? material : M.oreLight);
+  }
+}
+function building(x, z, w, h, d, color = 0x71818a, roofColor = 0x43545e) {
+  const group = new THREE.Group(); root.add(group);
+  addBox(group, x, h / 2, z, w, h, d, mat(color, 0.82, 0.18));
+  addBox(group, x, h + 0.12, z, w + 0.5, 0.25, d + 0.5, mat(roofColor, 0.72, 0.35));
+  for (let xx = x - w / 2 + 0.5; xx < x + w / 2; xx += 1.8) {
+    addBox(group, xx, h * 0.55, z - d / 2 - 0.025, 0.12, h * 0.85, 0.06, M.steel);
+  }
+  return group;
+}
+function road(x, z, w, d) {
+  addBox(root, x, 0.035, z, w, 0.06, d, M.road);
+  for (let xx = x - w / 2 + 1; xx < x + w / 2; xx += 4) addBox(root, xx, 0.073, z, 1.7, 0.018, 0.12, M.roadLine);
+  for (const side of [-1, 1]) addBox(root, x, 0.07, z + side * (d / 2 - 0.2), w, 0.025, 0.12, M.white);
+}
+function safetyRail(x1, x2, z, y = 1.15) {
+  addBeam(root, [x1, y, z], [x2, y, z], 0.045, M.yellow);
+  addBeam(root, [x1, y - 0.55, z], [x2, y - 0.55, z], 0.035, M.yellow);
+  for (let x = x1; x <= x2; x += 1.8) addBeam(root, [x, 0.12, z], [x, y, z], 0.04, M.yellow);
+}
+function makeTruck(x, z, scale = 1, moving = false, reverse = false) {
+  const group = new THREE.Group(); root.add(group);
+  const body = new THREE.Group(); group.add(body);
+  addBox(body, 0, 0.88, 0, 3.3 * scale, 0.72 * scale, 1.65 * scale, M.yellow);
+  addBox(body, -0.72 * scale, 1.55 * scale, 0, 1.38 * scale, 1.05 * scale, 1.55 * scale, M.yellow);
+  addBox(body, -0.72 * scale, 1.62 * scale, 0.79 * scale, 0.92 * scale, 0.62 * scale, 0.035, M.glass);
+  addBox(body, -0.72 * scale, 1.62 * scale, -0.79 * scale, 0.92 * scale, 0.62 * scale, 0.035, M.glass);
+  addBox(body, 0.9 * scale, 1.45 * scale, 0, 1.35 * scale, 0.85 * scale, 1.52 * scale, M.ore);
+  for (const side of [-1, 1]) for (const wx of [-1.05, 0.85, 1.25]) {
+    const wheel = addCylinder(body, wx * scale, 0.48 * scale, side * 0.88 * scale, 0.42 * scale, 0.42 * scale, 0.22 * scale, M.darkSteel, [Math.PI / 2, 0, 0], 18);
+    const hub = addCylinder(body, wx * scale, 0.48 * scale, side * 1.02 * scale, 0.16 * scale, 0.16 * scale, 0.04 * scale, M.steel, [Math.PI / 2, 0, 0], 12);
+    animated.push({ type: 'wheel', obj: wheel });
+    animated.push({ type: 'wheel', obj: hub });
+  }
+  group.position.set(x, 0, z);
+  if (moving) animated.push({ type: 'truck', obj: group, baseX: x, baseZ: z, phase: reverse ? 3.1 : 0, direction: reverse ? -1 : 1 });
+  return group;
+}
+function makeLoader(x, z) {
+  const group = new THREE.Group(); root.add(group); group.position.set(x, 0, z);
+  addBox(group, 0, 0.72, 0, 2.6, 0.65, 1.45, M.yellow);
+  addBox(group, -0.3, 1.45, 0, 1.25, 1.05, 1.25, M.glass);
+  for (const side of [-1, 1]) for (const xx of [-0.8, 0.8]) addCylinder(group, xx, 0.48, side * 0.78, 0.38, 0.38, 0.2, M.darkSteel, [Math.PI / 2, 0, 0]);
+  addBeam(group, [0.8, 1, 0], [1.75, 0.45, 0], 0.16, M.yellow);
+  addBeam(group, [1.75, 0.45, 0], [2.3, 0.22, 0], 0.12, M.yellow);
+  const bucket = addBox(group, 2.55, 0.18, 0, 0.7, 0.36, 1.0, M.darkSteel);
+  bucket.rotation.z = -0.16;
+  return group;
+}
+function makeHopper(x, z) {
+  const g = equipment('ROM Hopper', 'Menampung bijih saprolit ROM sebelum dialirkan secara terkendali ke apron feeder.', 0, x, z, { note: 'Penerimaan bijih dari stockpile.' });
+  addCylinder(g, 0, 2.2, 0, 1.65, 0.58, 2.1, M.steel, null, 8);
+  addCylinder(g, 0, 3.35, 0, 1.72, 1.72, 0.18, M.darkSteel, null, 8);
+  addBox(g, 0, 0.95, 0, 1.3, 0.45, 1.3, M.darkSteel);
+  for (let i = 0; i < 4; i++) addBeam(g, [-0.65, 0.05, -0.65 + i * 0.43], [0.65, 0.05, -0.65 + i * 0.43], 0.045, M.steel);
+  return g;
+}
+function makeApron(x, z) {
+  const g = equipment('Apron Feeder', 'Mengatur laju pengumpanan bijih dari ROM hopper menuju jaw crusher.', 0, x, z);
+  addBox(g, 0, 0.8, 0, 3.1, 0.25, 1.65, M.darkSteel);
+  for (let i = -5; i <= 5; i++) addCylinder(g, i * 0.26, 0.94, 0, 0.16, 0.16, 1.75, M.steel, [Math.PI / 2, 0, 0], 12);
+  for (let side of [-1, 1]) addBeam(g, [-1.6, 0.1, side * 0.72], [1.6, 0.1, side * 0.72], 0.06, M.yellow);
+  return g;
+}
+function makeJawCrusher(x, z) {
+  const g = equipment('Jaw Crusher', 'Melakukan peremukan primer pada saprolit sebelum proses pemisahan ukuran di vibrating screen.', 0, x, z);
+  addBox(g, 0, 1.55, 0, 3.0, 2.7, 2.4, M.yellow);
+  addBox(g, 0, 2.92, 0, 2.45, 0.28, 2.0, M.darkSteel);
+  addBox(g, -0.75, 1.65, 0, 0.25, 1.9, 1.85, M.steel, [0, 0, -0.16]);
+  addBox(g, 0.68, 1.55, 0, 0.25, 1.85, 1.85, M.steel, [0, 0, 0.2]);
+  for (const side of [-1, 1]) {
+    const wheel = addCylinder(g, side * 1.7, 1.65, 0, 0.92, 0.92, 0.22, M.red, [0, 0, Math.PI / 2], 32);
+    addCylinder(g, side * 1.83, 1.65, 0, 0.18, 0.18, 0.25, M.yellow, [0, 0, Math.PI / 2], 16);
+    animated.push({ type: 'wheel', obj: wheel });
+  }
+  addBox(g, 0, 0.15, 0, 3.6, 0.3, 2.8, M.darkSteel);
+  return g;
+}
+function makeScreen(x, z) {
+  const g = equipment('Vibrating Screen', 'Memisahkan undersize berukuran -50 mm dari oversize +50 mm. Oversize dikembalikan ke proses crushing.', 0, x, z, { capacity: 'Undersize -50 mm: 4.000.000 t/tahun', note: 'Oversize +50 mm diarahkan kembali ke jaw crusher.' });
+  const deck = addBox(g, 0, 1.55, 0, 3.9, 0.35, 2.25, M.darkSteel, [0, 0, -0.12]);
+  addBox(g, 0, 1.78, 0, 3.55, 0.08, 1.95, M.yellow, [0, 0, -0.12]);
+  for (let i = -7; i <= 7; i++) addBeam(g, [-1.55 + i * 0.22, 1.86, -0.85], [-1.55 + i * 0.22, 1.48, 0.85], 0.025, M.steel);
+  for (const xx of [-1.45, 1.45]) for (const zz of [-0.8, 0.8]) addBeam(g, [xx, 0.15, zz], [xx, 1.25, zz], 0.07, M.yellow);
+  animated.push({ type: 'vibrate', obj: deck });
+  return g;
+}
+function makeDrum(name, description, x, z, length, radius, stage, info = {}) {
+  const g = equipment(name, description, stage, x, z, { ...info, labelY: 5.8, labelZ: 3.1 });
+  const drum = new THREE.Group(); g.add(drum);
+  const shell = addCylinder(drum, 0, 2.45, 0, radius, radius, length, M.steel, [0, 0, Math.PI / 2], 40);
+  shell.material = M.steel;
+  const inner = addCylinder(drum, 0, 2.45, 0, radius * 0.91, radius * 0.91, length * 0.94, M.darkSteel, [0, 0, Math.PI / 2], 32);
+  inner.material = M.darkSteel;
+  for (const xx of [-length * 0.34, length * 0.34]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.02, 0.16, 10, 40), M.yellow);
+    ring.position.set(xx, 2.45, 0); ring.rotation.y = Math.PI / 2; drum.add(ring);
+    for (const side of [-1, 1]) {
+      const roller = addCylinder(g, xx, 1.2, side * 0.75, 0.28, 0.28, 1.45, M.darkSteel, [Math.PI / 2, 0, 0], 20);
+      animated.push({ type: 'roller', obj: roller });
+    }
+    addBox(g, xx, 0.7, 0, 1.25, 0.65, 2.2, M.darkSteel);
+  }
+  const motor = addBox(g, -length * 0.18, 0.62, 1.65, 1.35, 0.85, 0.9, M.blue);
+  addCylinder(g, -length * 0.18, 0.62, 1.15, 0.22, 0.22, 0.75, M.yellow, [Math.PI / 2, 0, 0]);
+  animated.push({ type: 'drum', obj: drum, rate: stage === 1 ? 0.55 : 0.38 });
+  return g;
+}
+function makeCoalFeed(x, z) {
+  const g = equipment('Coal Feeding System', 'Memasok batubara sebagai reduktor dan bahan bakar ke rotary kiln.', 1, x, z);
+  addCylinder(g, 0, 1.45, 0, 1.05, 0.48, 1.8, M.coal, null, 8);
+  addBox(g, 0, 0.38, 0, 2.3, 0.35, 2.0, M.darkSteel);
+  return g;
+}
+function makeCyclone(x, z) {
+  const g = equipment('Cyclone', 'Memisahkan partikel debu kasar dari gas buang sebelum gas masuk ke ESP.', 1, x, z, { labelY: 5.4, labelZ: 2.6 });
+  addCylinder(g, 0, 2.7, 0, 1.35, 1.35, 2.3, M.white, null, 20);
+  addCylinder(g, 0, 1.15, 0, 0.18, 1.35, 1.1, M.white, null, 20);
+  addCylinder(g, 0, 4.15, 0, 0.45, 0.8, 0.65, M.steel, null, 20);
+  addPipe([[0, 4.45, 0], [0, 5.1, 0], [-0.8, 5.1, 0]], 0.22, M.steel, g);
+  return g;
+}
+function makeESP(x, z) {
+  const g = equipment('ESP & Stack', 'Electrostatic precipitator menangkap debu dari gas buang. Debu ESP dikumpulkan dan dikembalikan ke proses; gas bersih dilepas melalui stack.', 1, x, z, { labelY: 7.1, labelZ: 2.8, note: 'Aliran gas buang dan debu dipisahkan pada unit ini.' });
+  addBox(g, 0, 3.0, 0, 4.7, 3.4, 2.8, M.white);
+  addBox(g, 0, 4.75, 0, 4.9, 0.28, 2.95, M.darkSteel);
+  for (let i = -2; i <= 2; i++) {
+    addBox(g, i * 0.72, 2.85, 0, 0.12, 2.55, 2.3, M.steel);
+    addCylinder(g, i * 0.72, 0.75, 0, 0.28, 0.8, 1.2, M.white, null, 4);
+  }
+  addCylinder(g, 2.35, 6.7, 0, 0.58, 0.58, 4.8, M.white);
+  addCylinder(g, 2.35, 8.25, 0, 0.59, 0.59, 0.75, M.red);
+  addCylinder(g, 2.35, 9.1, 0, 0.59, 0.59, 0.75, M.white);
+  addCylinder(g, 2.35, 9.95, 0, 0.59, 0.59, 0.75, M.red);
+  return g;
+}
+function makeFurnace(x, z) {
+  const g = equipment('Electric Furnace', 'Melebur calcine panas untuk menghasilkan ferronikel cair dan terak. Temperatur operasi pada flowsheet 1.500–1.600 °C.', 2, x, z, { temperature: '1.500–1.600 °C', labelY: 7.8, labelZ: 3.4 });
+  addCylinder(g, 0, 2.05, 0, 2.25, 2.0, 3.1, M.refractory, null, 12);
+  addCylinder(g, 0, 3.72, 0, 2.28, 2.28, 0.38, M.darkSteel, null, 12);
+  const bath = addCylinder(g, 0, 3.95, 0, 1.5, 1.5, 0.16, M.molten, null, 32);
+  animated.push({ type: 'hot', obj: bath, base: 2.8 });
+  for (let i = 0; i < 3; i++) {
+    const xPos = -1.05 + i * 1.05;
+    addCylinder(g, xPos, 5.35, -0.35, 0.2, 0.2, 3.2, M.darkSteel);
+    addCylinder(g, xPos, 4.55, -0.35, 0.24, 0.24, 0.7, M.hot);
+  }
+  addBox(g, 0, 5.15, 0, 4.2, 0.38, 3.6, M.steel);
+  addBox(g, 2.15, 2.15, 0.4, 0.8, 0.75, 0.8, M.yellow);
+  addBox(g, -2.1, 1.2, 0, 0.7, 0.55, 1.0, M.darkSteel);
+  const glow = addSphere(g, 0, 4.08, 0, 1.6, 0.16, 1.6, M.hot);
+  animated.push({ type: 'pulse', obj: glow });
+  return g;
+}
+function makeLadle(name, x, z, stage = 2, desc = 'Wadah transfer logam cair.', info = {}) {
+  const g = equipment(name, desc, stage, x, z, { ...info, labelY: 5.4, labelZ: 2.8 });
+  addCylinder(g, 0, 1.55, 0, 1.0, 0.76, 1.85, M.steel, null, 20);
+  addCylinder(g, 0, 2.52, 0, 0.94, 0.94, 0.15, M.darkSteel, null, 20);
+  addCylinder(g, 0, 2.61, 0, 0.75, 0.75, 0.08, M.molten, null, 24);
+  for (const side of [-1, 1]) {
+    addBeam(g, [side * 0.95, 2.1, 0], [side * 1.4, 3.25, 0], 0.09, M.darkSteel);
+    addBeam(g, [side * 1.4, 3.25, 0], [side * 1.75, 3.25, 0], 0.09, M.darkSteel);
+  }
+  addBox(g, 0, 0.35, 0, 3.2, 0.4, 2.1, M.darkSteel);
+  for (const side of [-1, 1]) addCylinder(g, 0, 0.23, side * 0.82, 0.36, 0.36, 0.2, M.darkSteel, [Math.PI / 2, 0, 0]);
+  return g;
+}
+function makeConverter(x, z) {
+  const g = equipment('Refining / Ladle Converter', 'Melakukan refining ferronikel cair untuk menyesuaikan komposisi sebelum casting atau granulasi.', 2, x, z, { labelY: 6.3, labelZ: 3.2 });
+  const vessel = new THREE.Group(); vessel.position.set(0, 2.1, 0); vessel.rotation.z = -0.16; g.add(vessel);
+  addCylinder(vessel, 0, 0, 0, 1.45, 1.05, 2.5, M.steel, null, 18);
+  addCylinder(vessel, 0, 1.25, 0, 1.45, 1.45, 0.18, M.darkSteel, null, 18);
+  addCylinder(vessel, 0, 1.34, 0, 1.15, 1.15, 0.1, M.molten, null, 18);
+  for (const side of [-1, 1]) {
+    addBeam(g, [side * 1.8, 0.6, 0], [side * 1.8, 3.1, 0], 0.12, M.darkSteel);
+    addCylinder(g, side * 1.8, 1.8, 0, 0.4, 0.4, 0.55, M.yellow, [Math.PI / 2, 0, 0]);
+  }
+  animated.push({ type: 'converter', obj: vessel });
+  return g;
+}
+function makeCastingLine(x, z) {
+  const g = equipment('Casting / Granulation', 'Membentuk ferronikel hasil refining menjadi produk padat atau granula sebelum penanganan produk akhir.', 2, x, z, { labelY: 5.8, labelZ: 3.0 });
+  addBox(g, 0, 1.1, 0, 6.5, 0.5, 2.4, M.darkSteel);
+  addBox(g, 0, 1.38, 0, 6.0, 0.12, 1.85, M.darkSteel);
+  for (let i = -5; i <= 5; i++) {
+    const mold = addBox(g, i * 0.48, 1.56, 0, 0.34, 0.18, 0.68, i % 2 ? M.darkSteel : M.refractory);
+    animated.push({ type: 'mold', obj: mold, baseX: i * 0.48 });
+  }
+  for (let i = 0; i < 3; i++) addCylinder(g, -1.9 + i * 1.9, 2.45, -1.8, 0.38, 0.38, 0.7, M.steel);
+  return g;
+}
+function makeWarehouse(x, z) {
+  const g = equipment('Gudang Produk & Dermaga', 'Menyimpan Nickel Pig Iron (NPI) hasil casting dan menyiapkan produk untuk pengiriman.', 2, x, z, { labelY: 7.2, labelZ: 4.4, capacity: 'Produk akhir NPI: 321.528 t/tahun', note: 'Kadar Ni produk: 13,4%.' });
+  building(0, 0, 11, 5.5, 8, 0x627c8a, 0x3c5664).parent?.remove?.(building);
+  addBox(g, 0, 2.7, 0, 11, 5.4, 8, mat(0x617986, 0.8, 0.15));
+  addBox(g, 0, 5.45, 0, 11.5, 0.28, 8.5, M.darkSteel);
+  for (const xx of [-3.8, 0, 3.8]) addBox(g, xx, 1.65, 4.02, 1.8, 3.2, 0.12, M.darkSteel);
+  addBox(g, 0, 0.45, 0, 8.8, 0.6, 5.2, M.green);
+  for (let i = 0; i < 9; i++) addBox(g, -3.5 + i * 0.85, 0.95, 0, 0.7, 0.55, 0.8, M.oreDark);
+  return g;
+}
+function makeSlagPit(x, z) {
+  const g = equipment('Granulasi Terak / Timbunan', 'Menangani aliran terak terpisah dari ferronikel cair untuk proses granulasi dan penimbunan.', 2, x, z, { labelY: 4.8, labelZ: 3.0, capacity: 'Terak RKEF: 1.929.170 t/tahun' });
+  addBox(g, 0, 0.3, 0, 6, 0.5, 4.2, M.darkSteel);
+  stockpile(x, z, 4.2, 2.8, M.oreDark, 7);
+  for (let i = 0; i < 5; i++) addSphere(g, -1.7 + i * 0.75, 0.8 + (i % 2) * 0.12, 0, 0.45, 0.28, 0.42, M.refractory);
+  return g;
+}
+function makeOptionalMatte(x, z) {
+  const g = equipment('Opsi: Converter Sulfidasi', 'Cabang opsional pada flowsheet untuk menghasilkan Nickel Matte dengan kadar 70–78% Ni. Bukan jalur produk NPI utama.', 2, x, z, { labelY: 5.1, labelZ: 2.6, note: 'Jalur alternatif / opsional.' });
+  addCylinder(g, 0, 1.55, 0, 1.1, 0.8, 1.8, M.darkSteel, null, 16);
+  addCylinder(g, 0, 2.5, 0, 1.08, 1.08, 0.15, M.steel, null, 16);
+  return g;
+}
+
+// Plant ground, concrete pads and three process zones.
+addMesh(root, new THREE.PlaneGeometry(128, 64), M.ground, [0, -0.12, 0], [-Math.PI / 2, 0, 0], false);
+addBox(root, 0, -0.005, 0, 116, 0.18, 48, M.concrete);
+makeZone(-31, 0, 33, 43, M.zoneBlue, 0x4c9cbd);
+makeZone(7, 0, 39, 43, M.zoneOrange, 0xe3a05d);
+makeZone(42, 0, 35, 43, M.zoneRed, 0xd87568);
+road(0, 22, 116, 5.4);
+road(0, -21.5, 116, 3.2);
+facility('JALAN OPERASIONAL', -4, 1.5, 25);
+for (let x = -53; x <= 53; x += 8) {
+  addCylinder(root, x, 0.2, 18.1, 0.12, 0.12, 0.4, M.darkSteel);
+  const pole = addBeam(root, [x, 0.3, 18.1], [x, 5.4, 18.1], 0.075, M.steel);
+  addSphere(root, x, 5.55, 18.1, 0.24, 0.14, 0.24, M.white);
+}
+building(-34, -8, 8, 5, 7, 0x7c9099, 0x526a76);
+facility('AREA STOCKPILE SAPROLIT', -34, 6.5, -8);
+
+// 01 — Ore preparation and crushing.
+stockpile(-43, 1, 7.5, 6.0, M.ore, 3);
+stockpile(-34, 1, 6.5, 5.5, M.oreLight, 5);
+makeLoader(-40, 9);
+makeTruck(-46, 17, 1.15, true);
+const hopper = makeHopper(-25, 1);
+const feeder = makeApron(-20, 1);
+const crusher = makeJawCrusher(-15, 1);
+const screen = makeScreen(-9, 1);
+conveyorPath([[-25, 1.1, 1], [-22.3, 1.0, 1], [-21.5, 1.0, 1]], 1.4, M.ore);
+conveyorPath([[-18.5, 1.1, 1], [-16.8, 1.15, 1]], 1.2, M.ore);
+conveyorPath([[-13.4, 1.25, 1], [-11.3, 1.35, 1]], 1.3, M.ore);
+conveyorPath([[-7.4, 1.55, 1], [-4.6, 1.65, 1], [-3.3, 1.65, 1]], 1.15, M.ore);
+conveyorPath([[-8.5, 2.3, 2.4], [-12.2, 3.0, 4.0], [-15, 3.0, 3.0]], 0.85, M.oreDark);
+addLabel('OVERSIZE +50 MM / RECYCLE', -12.5, 4.3, 5.2, '#f0c17b');
+addLabel('UNDERSIZE -50 MM', -3.7, 3.2, 2.5, '#a9d9e7');
+safetyRail(-23, -17, -1.1, 1.15);
+addFlow([[-24.8, 1.7, 1], [-20.5, 1.5, 1], [-15, 1.8, 1], [-9, 2.1, 1], [-4, 1.9, 1]], 0xd9a36d, 17, 0.14, 0.13);
+addFlow([[-8.3, 2.6, 2.4], [-12.2, 3.2, 4], [-15, 3.1, 3], [-15, 2.4, 1.5]], 0xb98557, 7, 0.11, 0.13);
+
+// 02 — Drying and calcining.
+const dryer = makeDrum('Rotary Dryer', 'Mengeringkan saprolit hasil crushing hingga kadar air produk bijih kering sekitar 20%.', 1.2, 1, 9.2, 1.35, 1, { capacity: 'Bijih kering: 3.400.000 t/tahun', note: 'Kadar air bijih kering: 20%.' });
+const coal = makeCoalFeed(11.5, -7);
+const kiln = makeDrum('Rotary Kiln', 'Melakukan proses kalsinasi dan reduksi pada temperatur sekitar 800–1.000 °C.', 13.0, 1, 10.5, 1.55, 1, { temperature: '800–1.000 °C', labelY: 6.0, labelZ: 3.2 });
+conveyorPath([[-3.2, 1.65, 1], [-1.6, 1.85, 1], [0.0, 2.05, 1]], 1.15, M.ore);
+conveyorPath([[5.8, 1.95, 1], [7.3, 2.05, 1], [8.0, 2.1, 1]], 1.1, M.ore);
+conveyorPath([[10.5, 1.9, -7], [11.5, 2.1, -4], [12.3, 2.2, -2]], 0.9, M.coal);
+addFlow([[-3.2, 1.85, 1], [0, 2.3, 1], [5.5, 2.1, 1], [8.3, 2.3, 1], [13, 2.5, 1]], 0xd3a16c, 17, 0.11, 0.14);
+addFlow([[11.5, 2.0, -7], [12.1, 2.25, -4], [12.6, 2.5, -1.8]], 0x45484b, 8, 0.13, 0.13);
+const cyclone = makeCyclone(18.5, -10);
+const esp = makeESP(7, -12);
+facility('SISTEM GAS BUANG', 11, 7.2, -15);
+addPipe([[16.8, 4.0, 0.4], [18.5, 5.5, -3], [18.5, 5.3, -8.5]], 0.48, M.darkSteel);
+addPipe([[18.5, 5.3, -8.5], [15.5, 5.3, -10], [11, 5.3, -12]], 0.42, M.darkSteel);
+addPipe([[11, 5.3, -12], [8.8, 5.2, -12], [7.2, 5.1, -12]], 0.42, M.darkSteel);
+addPipe([[9.5, 5.3, -12], [9.35, 6.6, -12], [9.35, 7.4, -12]], 0.35, M.darkSteel);
+conveyorPath([[7, 0.7, -12], [8.5, 0.9, -10], [10.0, 1.1, -7], [11.5, 1.3, -5]], 0.72, M.oreDark);
+addLabel('DEBU ESP / RECYCLE', 9.4, 3.2, -7.4, '#efbd7a');
+addFlow([[16.5, 4.1, 0], [18.5, 5.2, -5], [18.5, 5.3, -9], [13, 5.3, -11], [7.5, 5.1, -12], [9.3, 7.8, -12]], 0x8fb7ca, 14, 0.075, 0.12);
+addFlow([[7, 1.2, -12], [8.5, 1.4, -10], [10, 1.5, -7], [11.5, 1.6, -5]], 0xb9a28a, 7, 0.08, 0.11);
+const stackSmoke = [];
+for (let i = 0; i < 7; i++) {
+  const puff = addSphere(root, 9.35 + (Math.random() - 0.5) * 0.4, 10.0 + i * 0.65, -12, 0.3, 0.35, 0.3, new THREE.MeshBasicMaterial({ color: 0xcbd4d7, transparent: true, opacity: 0.16 }));
+  stackSmoke.push(puff);
+  animated.push({ type: 'smoke', obj: puff, phase: i * 0.7 });
+}
+
+// 03 — Smelting, refining, casting and NPI.
+const furnace = makeFurnace(27, 1);
+const tappingLadle = makeLadle('Molten Ferronickel Tapping Ladle', 32.5, 2.5, 2, 'Menerima ferronikel cair dari electric furnace melalui tapping system sebelum dipindahkan ke unit refining.');
+const refining = makeConverter(38, -1);
+const casting = makeCastingLine(44, 5);
+const slag = makeSlagPit(28, 11);
+const matte = makeOptionalMatte(39, -10);
+const warehouse = makeWarehouse(51, -5);
+conveyorPath([[18.4, 2.0, 1], [22.0, 2.0, 1], [24.0, 2.2, 1]], 1.3, M.ore);
+addFlow([[18.5, 2.2, 1], [22, 2.2, 1], [25, 2.8, 1]], 0xd8a16c, 11, 0.1, 0.15);
+addPipe([[28.8, 3.1, 1.2], [30.2, 2.8, 1.7], [32.1, 2.5, 2.3]], 0.17, M.molten);
+addFlow([[28.8, 3.0, 1.2], [30.2, 2.7, 1.7], [32.1, 2.45, 2.3]], 0xff9a34, 12, 0.1, 0.13);
+conveyorPath([[32.5, 1.8, 2.5], [35.0, 1.8, 0.2], [37, 1.9, -1]], 0.95, M.darkSteel);
+addFlow([[32.5, 2.0, 2.5], [35.0, 2.0, 0.2], [38, 2.3, -1]], 0xff9a34, 9, 0.09, 0.12);
+conveyorPath([[39, 1.5, 0], [41.5, 1.5, 2], [44, 1.6, 5]], 0.95, M.darkSteel);
+conveyorPath([[47, 1.3, 5], [49, 1.3, 1], [51, 1.4, -2]], 1.05, M.green);
+addFlow([[39, 2.0, -1], [41.5, 2.0, 2], [44, 2.0, 5], [47, 1.8, 5], [49, 1.7, 1], [51, 1.7, -2]], 0x55c18d, 14, 0.08, 0.14);
+addPipe([[28.5, 2.2, 2.0], [28.5, 1.8, 5.0], [28.5, 1.3, 8.5]], 0.18, M.refractory);
+addFlow([[28.5, 2.2, 2.0], [28.5, 1.8, 5.0], [28.5, 1.2, 8.5]], 0xc17a50, 9, 0.08, 0.14);
+addFlow([[38, 2.0, -1], [39.2, 2.1, -4], [39, 2.0, -8]], 0x9b9b9b, 5, 0.06, 0.1);
+facility('OPSIONAL: NICKEL MATTE 70–78% Ni', 40, 6.1, -13);
+facility('AREA PENGIRIMAN NPI', 51, 6.4, 5);
+makeTruck(53, 16.8, 0.9, true, true);
+addBox(root, 51, 0.5, 3.5, 10, 0.18, 4.0, M.darkSteel);
+for (let i = 0; i < 5; i++) addBox(root, 48 + i * 1.4, 1.0, 3.5, 1.1, 0.9, 1.4, M.yellow);
+facility('AREA PENYIMPANAN PRODUK', 51, 7.1, -10);
+facility('AREA TERAK', 28, 5.4, 15);
+addLabel('CALCINE PANAS 800–900 °C', 21.3, 4.5, 4.0, '#f3b878');
+addLabel('NPI 13,4% Ni', 51, 3.5, -1.2, '#9be0bb');
+
+// Extra process context cards are kept factual to the supplied flowsheet.
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let playing = false;
+let speed = 1;
+let elapsed = 0;
+let labelsVisible = true;
+let facilityLabelsVisible = true;
+let flowVisible = true;
+let zonesVisible = true;
+
+function showEquipment(info) {
+  if (!info) return;
+  document.getElementById('detailName').textContent = info.name;
+  document.getElementById('detailDescription').textContent = info.description;
+  document.getElementById('detailTemperature').textContent = info.temperature;
+  document.getElementById('detailCapacity').textContent = info.capacity;
+  document.getElementById('detailNote').textContent = info.note || '';
+  document.getElementById('equipmentDetails').classList.add('visible');
+  document.getElementById('detailStage').textContent = ['ORE PREPARATION', 'DRYING & CALCINING', 'SMELTING & REFINING'][info.stage] || 'PROCESS UNIT';
+}
+renderer.domElement.addEventListener('pointerdown', event => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickables, true);
+  if (!hits.length) return;
+  let object = hits[0].object;
+  while (object && !object.userData.info) object = object.parent;
+  if (object?.userData.info) showEquipment(object.userData.info);
+});
+document.getElementById('closeDetails').addEventListener('click', () => document.getElementById('equipmentDetails').classList.remove('visible'));
+
+function setPlaying(value) {
+  playing = value;
+  document.getElementById('playButton').classList.toggle('active', value);
+  document.getElementById('playButton').textContent = value ? 'Ⅱ  PAUSE' : '▶  PLAY';
+  document.getElementById('simStatus').textContent = value ? 'SIMULATION RUNNING' : 'SIMULATION PAUSED';
+  document.getElementById('simDot').classList.toggle('running', value);
+}
+document.getElementById('playButton').addEventListener('click', () => setPlaying(!playing));
+document.getElementById('resetButton').addEventListener('click', () => {
+  elapsed = 0; setPlaying(false); focusPlant();
+});
+document.getElementById('speedControl').addEventListener('input', event => {
+  speed = Number(event.target.value);
+  document.getElementById('speedReadout').textContent = speed.toFixed(1) + '×';
+});
+document.getElementById('labelsControl').addEventListener('change', event => {
+  labelsVisible = event.target.checked;
+  labelGroup.visible = labelsVisible;
+});
+document.getElementById('facilityControl').addEventListener('change', event => {
+  facilityLabelsVisible = event.target.checked;
+  facilityLabelGroup.visible = facilityLabelsVisible;
+});
+document.getElementById('flowControl').addEventListener('change', event => {
+  flowVisible = event.target.checked;
+  flowGroup.visible = flowVisible;
+});
+document.getElementById('zonesControl').addEventListener('change', event => {
+  zonesVisible = event.target.checked;
+  zoneObjects.forEach(object => object.visible = zonesVisible);
+});
+function focusAt(x, z, distance = 26) {
+  controls.target.set(x, 0.8, z);
+  camera.position.set(x + distance * 0.78, distance * 0.72, z + distance);
+  controls.update();
+}
+function focusPlant() { focusAt(3, 0, 61); }
+document.getElementById('focusPlant').addEventListener('click', focusPlant);
+document.querySelectorAll('[data-focus]').forEach(button => {
+  button.addEventListener('click', () => {
+    const stage = button.dataset.focus;
+    document.querySelectorAll('[data-focus]').forEach(b => b.classList.toggle('selected', b === button));
+    if (stage === 'ore') focusAt(-29, 1, 26);
+    if (stage === 'dry') focusAt(8, -2, 28);
+    if (stage === 'smelt') focusAt(40, 1, 28);
+  });
+});
+document.getElementById('resetView').addEventListener('click', focusPlant);
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (playing) elapsed += dt * speed;
+  animated.forEach(item => {
+    if (item.type === 'drum' && playing) item.obj.rotation.x += dt * item.rate * speed;
+    if (item.type === 'wheel' && playing) item.obj.rotation.x += dt * 1.6 * speed;
+    if (item.type === 'roller' && playing) item.obj.rotation.x += dt * 1.2 * speed;
+    if (item.type === 'rollers' && playing) item.objects.forEach(roller => roller.rotation.x += dt * 1.25 * speed);
+    if (item.type === 'vibrate' && playing) item.obj.position.y = 1.55 + Math.sin(elapsed * 18) * 0.045;
+    if (item.type === 'truck' && playing) {
+      item.obj.position.x = item.baseX + Math.sin(elapsed * 0.18 * item.direction + item.phase) * 5.2;
+      item.obj.position.z = item.baseZ + Math.cos(elapsed * 0.18 * item.direction + item.phase) * 0.6;
+    }
+    if (item.type === 'hot') item.obj.material.emissiveIntensity = playing ? 2.6 + Math.sin(elapsed * 7) * 0.75 : 1.7;
+    if (item.type === 'pulse') item.obj.material.emissiveIntensity = playing ? 2.3 + Math.sin(elapsed * 8) * 0.9 : 1.3;
+    if (item.type === 'converter' && playing) item.obj.rotation.z = -0.16 + Math.sin(elapsed * 0.7) * 0.06;
+    if (item.type === 'mold' && playing) item.obj.position.x = item.baseX + Math.sin(elapsed * 0.8) * 0.08;
+    if (item.type === 'smoke') {
+      item.obj.position.y = 10.0 + ((elapsed * 0.55 + item.phase) % 5.0);
+      item.obj.material.opacity = 0.1 + 0.08 * Math.sin(elapsed * 2 + item.phase);
+    }
+  });
+  flowParticles.forEach(p => {
+    const t = (elapsed * p.speed + p.offset) % 1;
+    p.mesh.position.copy(p.curve.getPointAt(t));
+    p.mesh.scale.setScalar(playing ? 1 : 0.78);
+  });
+  controls.update();
+  renderer.render(scene, camera);
+}
+function resize() {
+  const width = Math.max(1, host.clientWidth);
+  const height = Math.max(1, host.clientHeight);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height);
+}
+window.addEventListener('resize', resize);
+resize();
+document.getElementById('loading').classList.add('hidden');
+animate();
