@@ -61,10 +61,11 @@ button{cursor:pointer}
 .speed-control label{display:flex;justify-content:space-between;align-items:center;font-size:7px;font-weight:800;letter-spacing:1px;color:#61747d}
 .speed-control label strong{font-size:10px;color:#253d49}
 .speed-control input{display:block;width:100%;height:12px;margin:6px 0 0;accent-color:#d77931}
-.flow-key{display:flex;align-items:center;gap:14px;font-size:7px;font-weight:800;letter-spacing:.8px;color:#62747c}
+.flow-key{display:flex;align-items:center;justify-content:flex-end;gap:9px 12px;flex-wrap:wrap;font-size:7px;font-weight:800;letter-spacing:.65px;color:#62747c}
 .flow-key span{white-space:nowrap}
 .flow-key i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}
-.key-ore{background:#b28a5f}.key-gas{background:#7aa8bd}.key-hot{background:#ef7e37}.key-npi{background:#35a778}
+.key-raw{background:#9b6b45}.key-crushed{background:#c18a5a}.key-dried{background:#d6ad58}.key-calcined{background:#f08036}
+.key-gas{background:#7aa8bd}.key-hot{background:#ff5d24}.key-slag{background:#8c8176}.key-npi{background:#35a778}
 .dashboard-bottom{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-top:10px}
 .view-controls,.display-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .control-label{font-size:7px;font-weight:800;letter-spacing:1px;color:#7a8a90;margin:0 5px 0 1px;white-space:nowrap}
