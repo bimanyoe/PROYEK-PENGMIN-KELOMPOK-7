@@ -1,50 +1,116 @@
 <!doctype html>
 <html lang="id">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1420">
-<title>RKEF Nickel Plant | 3D Simulation</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b25">
+  <title>RKEF Nickel Laterite Plant | Interactive 3D Digital Twin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<div id="app">
+<div class="app-shell">
   <header class="topbar">
-    <div class="brand"><div class="brand-mark">N</div><div><strong>RKEF NICKEL PLANT</strong><span>3D INDUSTRIAL SIMULATION</span></div></div>
-    <div class="top-meta"><span class="live-dot"></span><span>SIMULATION MODE</span><span class="divider-v"></span><span>ORE TO NICKEL PIG IRON</span></div>
-    <button class="icon-btn" id="resetView" title="Reset camera">⌖ <span>RESET VIEW</span></button>
+    <div class="brand">
+      <div class="brand-mark">R</div>
+      <div class="brand-copy"><strong>RKEF NICKEL PLANT</strong><span>INTERACTIVE 3D DIGITAL TWIN</span></div>
+    </div>
+    <div class="top-center">
+      <span class="live-dot" id="simDot"></span>
+      <span id="simStatus">SIMULATION PAUSED</span>
+      <i></i>
+      <span>NICKEL LATERITE PROCESSING</span>
+    </div>
+    <button class="reset-view" id="resetView" type="button"><span>⌖</span> RESET CAMERA</button>
   </header>
-  <main>
-    <section class="viewport-wrap">
-      <div id="viewport"></div>
-      <div class="scene-vignette"></div>
-      <div class="scene-heading"><div class="eyebrow">PROCESS OVERVIEW / 01</div><h1>Nickel Laterite<br><em>Processing Plant</em></h1><p>Rotary Kiln – Electric Furnace (RKEF)</p></div>
-      <div class="scene-legend"><span><i class="ore"></i> ORE / MATERIAL</span><span><i class="heat"></i> HIGH TEMPERATURE</span><span><i class="gas"></i> GAS / DUST</span></div>
-      <div class="zone-label z1">01 <b>ORE PREPARATION</b></div><div class="zone-label z2">02 <b>DRYING & CALCINING</b></div><div class="zone-label z3">03 <b>SMELTING & REFINING</b></div>
-      <div class="hint">DRAG TO ORBIT <span>·</span> SCROLL TO ZOOM <span>·</span> CLICK EQUIPMENT FOR DETAILS</div>
-      <div class="loading" id="loading"><div class="loader"></div><span>BUILDING 3D PLANT...</span></div>
-      <div class="selection" id="selection"><button id="closeSelection">×</button><div class="eyebrow">EQUIPMENT DETAILS</div><h3 id="selTitle">Equipment</h3><p id="selDesc">Select an equipment item.</p><div class="sel-tag" id="selTag">PROCESS UNIT</div></div>
+
+  <main class="plant-stage">
+    <div id="viewport" aria-label="Interactive 3D RKEF nickel processing plant"></div>
+    <div class="loading" id="loading"><div class="loader"></div><span>MENYIAPKAN SIMULASI 3D...</span></div>
+
+    <section class="scene-heading">
+      <div class="eyebrow">PROCESS DIGITAL TWIN / RKEF METHOD</div>
+      <h1>Nickel Laterite<br><em>Processing Plant</em></h1>
+      <p>Ore Preparation · Drying & Calcining · Smelting & Refining</p>
     </section>
-    <aside class="control-panel">
-      <div class="panel-head"><div><div class="eyebrow">CONTROL ROOM</div><h2>Plant Console</h2></div><div class="status-pill"><i></i> READY</div></div>
-      <div class="run-card"><div class="run-top"><div><span class="eyebrow">SIMULATION CONTROL</span><strong id="runStatus">Simulation paused</strong></div><div class="run-indicator" id="runIndicator">Ⅱ</div></div><div class="button-row"><button class="primary-btn" id="playBtn">▶ &nbsp; START</button><button class="secondary-btn" id="pauseBtn">Ⅱ &nbsp; PAUSE</button><button class="secondary-btn square-btn" id="restartBtn" title="Restart">↻</button></div><div class="speed-row"><label for="speed">FLOW SPEED</label><strong id="speedValue">1.0×</strong></div><input id="speed" type="range" min=".3" max="2.5" step=".1" value="1"></div>
-      <div class="section-title">PROCESS FLOW <span>03 STAGES</span></div>
-      <div class="stage-list">
-        <button class="stage active" data-stage="0"><span class="stage-num">01</span><span class="stage-copy"><b>Ore Preparation & Crushing</b><small>ROM · Crusher · Screening</small></span><span class="stage-arrow">↗</span></button>
-        <button class="stage" data-stage="1"><span class="stage-num">02</span><span class="stage-copy"><b>Drying & Calcining</b><small>Rotary Dryer · Rotary Kiln · ESP</small></span><span class="stage-arrow">↗</span></button>
-        <button class="stage" data-stage="2"><span class="stage-num">03</span><span class="stage-copy"><b>Smelting, Refining & Casting</b><small>Electric Furnace · Refining · NPI</small></span><span class="stage-arrow">↗</span></button>
+
+    <div class="zone-markers" aria-hidden="true">
+      <div class="zone-marker marker-blue"><b>01</b><span>ORE PREPARATION<br>& CRUSHING</span></div>
+      <div class="zone-marker marker-orange"><b>02</b><span>DRYING &<br>CALCINING</span></div>
+      <div class="zone-marker marker-red"><b>03</b><span>SMELTING, REFINING<br>& CASTING</span></div>
+    </div>
+
+    <div class="scene-legend">
+      <span><i class="ore-dot"></i> SAPROLIT / BIJIH</span>
+      <span><i class="hot-dot"></i> MATERIAL PANAS / LOGAM CAIR</span>
+      <span><i class="gas-dot"></i> GAS BUANG</span>
+      <span><i class="product-dot"></i> PRODUK NPI</span>
+    </div>
+
+    <div class="camera-hint">DRAG: ORBIT <b>·</b> SCROLL: ZOOM <b>·</b> RIGHT DRAG: PAN <b>·</b> CLICK EQUIPMENT: DETAILS</div>
+
+    <aside class="equipment-details" id="equipmentDetails">
+      <button class="close-details" id="closeDetails" aria-label="Tutup detail">×</button>
+      <div class="eyebrow" id="detailStage">PROCESS UNIT</div>
+      <h2 id="detailName">Equipment</h2>
+      <p id="detailDescription">Klik peralatan pada model untuk melihat fungsi proses.</p>
+      <div class="detail-grid">
+        <div><span>TEMPERATUR</span><strong id="detailTemperature">—</strong></div>
+        <div><span>KAPASITAS / DATA</span><strong id="detailCapacity">—</strong></div>
       </div>
-      <div class="section-title">PLANT MONITOR <span>LIVE ANIMATION</span></div>
-      <div class="metrics"><div class="metric"><span>ORE FEED</span><b>4,000,000</b><small>t/thn · nominal</small></div><div class="metric"><span>DRYER PRODUCT</span><b>3,400,000</b><small>t/thn · H₂O 20%</small></div><div class="metric"><span>CALCINE TEMP.</span><b>800–1,000</b><small>°C · rotary kiln</small></div><div class="metric accent"><span>FINAL PRODUCT</span><b>321,528</b><small>t/thn · NPI</small></div></div>
-      <div class="section-title">DISPLAY OPTIONS</div>
-      <div class="toggle-list"><label><span>Equipment labels</span><input type="checkbox" id="labelsToggle" checked><i></i></label><label><span>Material flow particles</span><input type="checkbox" id="particlesToggle" checked><i></i></label><label><span>Process zone boundaries</span><input type="checkbox" id="zonesToggle" checked><i></i></label></div>
-      <div class="panel-foot">RKEF PROCESS MODEL <span>·</span> CONCEPTUAL LAYOUT</div>
+      <p class="detail-note" id="detailNote"></p>
     </aside>
+
+    <section class="dashboard" aria-label="Kontrol simulasi">
+      <div class="dashboard-top">
+        <div class="play-controls">
+          <button class="play-button" id="playButton" type="button">▶ &nbsp; PLAY</button>
+          <button class="reset-button" id="resetButton" type="button" title="Reset simulasi">↻</button>
+          <div class="speed-control">
+            <label for="speedControl">SIMULATION SPEED <strong id="speedReadout">1.0×</strong></label>
+            <input id="speedControl" type="range" min="0.3" max="2.5" step="0.1" value="1">
+          </div>
+        </div>
+        <div class="flow-key"><span><i class="key-ore"></i> ORE</span><span><i class="key-gas"></i> GAS / DUST</span><span><i class="key-hot"></i> MOLTEN</span><span><i class="key-npi"></i> NPI</span></div>
+      </div>
+
+      <div class="dashboard-bottom">
+        <div class="view-controls">
+          <span class="control-label">CAMERA FOCUS</span>
+          <button class="view-button selected" id="focusPlant" type="button">Entire Plant</button>
+          <button class="view-button" data-focus="ore" type="button">Crushing</button>
+          <button class="view-button" data-focus="dry" type="button">Drying</button>
+          <button class="view-button" data-focus="calcine" type="button">Calcining</button>
+          <button class="view-button" data-focus="smelt" type="button">Smelting</button>
+          <button class="view-button" data-focus="refine" type="button">Refining</button>
+          <button class="view-button" data-focus="cast" type="button">Casting</button>
+        </div>
+        <div class="display-controls">
+          <span class="control-label">DISPLAY</span>
+          <label class="toggle"><input id="labelsControl" type="checkbox" checked><span class="switch"></span><span>Equipment Names</span></label>
+          <label class="toggle"><input id="facilityControl" type="checkbox" checked><span class="switch"></span><span>Facility Names</span></label>
+          <label class="toggle"><input id="flowControl" type="checkbox" checked><span class="switch"></span><span>Material Flow</span></label>
+          <label class="toggle"><input id="zonesControl" type="checkbox" checked><span class="switch"></span><span>Process Zones</span></label>
+        </div>
+      </div>
+    </section>
   </main>
-  <footer><span>ENGINEERING VISUALIZATION <b>·</b> NICKEL LATERITE / RKEF</span><span>INTERACTIVE 3D MODEL <b>·</b> NOT TO SCALE</span></footer>
+
+  <footer class="footer">
+    <span>ENGINEERING VISUALIZATION <b>·</b> NICKEL LATERITE / RKEF</span>
+    <span>CONCEPTUAL DIGITAL TWIN <b>·</b> NOT TO SCALE <b>·</b> DATA BASED ON REFERENCE FLOWSHEET</span>
+  </footer>
 </div>
+
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
 </script>
 <script type="module" src="./app.js"></script>
-</body></html>
+</body>
+</html>
