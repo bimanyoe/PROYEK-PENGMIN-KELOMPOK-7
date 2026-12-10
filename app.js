@@ -351,7 +351,7 @@ function makeCyclone(x, z) {
   return g;
 }
 function makeESP(x, z) {
-  const g = equipment('ESP & Stack', 'Electrostatic precipitator menangkap debu dari gas buang. Debu ESP dikumpulkan dan dikembalikan ke proses; gas bersih dilepas melalui stack.', 1, x, z, { labelY: 7.1, labelZ: 2.8, note: 'Aliran gas buang dan debu dipisahkan pada unit ini.' });
+  const g = equipment('ESP & Stack', 'Electrostatic precipitator menangkap debu dari gas buang. Debu ESP dikumpulkan dan dikembalikan ke proses; gas bersih dilepas melalui stack.', 1, x, z, { labelY: 7.1, labelZ: 2.8, capacity: 'Uap air pada flowsheet: 600.000 t/tahun', note: 'Aliran gas buang dan debu dipisahkan pada unit ini.' });
   addBox(g, 0, 3.0, 0, 4.7, 3.4, 2.8, M.white);
   addBox(g, 0, 4.75, 0, 4.9, 0.28, 2.95, M.darkSteel);
   for (let i = -2; i <= 2; i++) {
@@ -421,7 +421,6 @@ function makeCastingLine(x, z) {
 }
 function makeWarehouse(x, z) {
   const g = equipment('Gudang Produk & Dermaga', 'Menyimpan Nickel Pig Iron (NPI) hasil casting dan menyiapkan produk untuk pengiriman.', 2, x, z, { labelY: 7.2, labelZ: 4.4, capacity: 'Produk akhir NPI: 321.528 t/tahun', note: 'Kadar Ni produk: 13,4%.' });
-  building(0, 0, 11, 5.5, 8, 0x627c8a, 0x3c5664).parent?.remove?.(building);
   addBox(g, 0, 2.7, 0, 11, 5.4, 8, mat(0x617986, 0.8, 0.15));
   addBox(g, 0, 5.45, 0, 11.5, 0.28, 8.5, M.darkSteel);
   for (const xx of [-3.8, 0, 3.8]) addBox(g, xx, 1.65, 4.02, 1.8, 3.2, 0.12, M.darkSteel);
@@ -607,15 +606,22 @@ function focusAt(x, z, distance = 26) {
   camera.position.set(x + distance * 0.78, distance * 0.72, z + distance);
   controls.update();
 }
-function focusPlant() { focusAt(3, 0, 61); }
+function focusPlant() {
+  document.querySelectorAll('[data-focus]').forEach(b => b.classList.remove('selected'));
+  document.getElementById('focusPlant').classList.add('selected');
+  focusAt(3, 0, 61);
+}
 document.getElementById('focusPlant').addEventListener('click', focusPlant);
 document.querySelectorAll('[data-focus]').forEach(button => {
   button.addEventListener('click', () => {
     const stage = button.dataset.focus;
     document.querySelectorAll('[data-focus]').forEach(b => b.classList.toggle('selected', b === button));
     if (stage === 'ore') focusAt(-29, 1, 26);
-    if (stage === 'dry') focusAt(8, -2, 28);
-    if (stage === 'smelt') focusAt(40, 1, 28);
+    if (stage === 'dry') focusAt(2, 1, 22);
+    if (stage === 'calcine') focusAt(14, -1, 22);
+    if (stage === 'smelt') focusAt(27, 1, 22);
+    if (stage === 'refine') focusAt(37, -1, 20);
+    if (stage === 'cast') focusAt(47, 4, 20);
   });
 });
 document.getElementById('resetView').addEventListener('click', focusPlant);
