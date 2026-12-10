@@ -515,7 +515,13 @@ conveyorPath([
 addLabel('OVERSIZE +50 MM → JAW CRUSHER', -12.4, 4.65, 5.0, '#f0c17b');
 addLabel('UNDERSIZE -50 MM', -3.7, 3.2, 2.5, '#a9d9e7');
 safetyRail(-23, -17, -1.1, 1.15);
-addFlow([[-24.8, 1.7, 1], [-20.5, 1.5, 1], [-15, 1.8, 1], [-9, 2.1, 1], [-4, 1.9, 1]], 0xd9a36d, 17, 0.14, 0.13);
+// Distinct flow colors identify the material state at each process transition.
+addFlow([[-24.8, 1.7, 1], [-20.5, 1.5, 1], [-15, 1.8, 1]], 0x9b6b45, 9, 0.14, 0.13); // raw saprolite
+addFlow([[-15, 1.8, 1], [-12, 1.9, 1], [-9, 2.1, 1]], 0xc18a5a, 8, 0.14, 0.13); // crushed ore
+addFlow([[-9, 2.1, 1], [-6, 1.9, 1], [-3.2, 1.85, 1], [0, 2.3, 1]], 0xd6ad58, 10, 0.12, 0.13); // screen undersize to dryer
+addLabel('RAW SAPROLITE', -21.0, 3.15, 2.7, '#d3a06f');
+addLabel('CRUSHED ORE', -12.0, 3.35, 2.7, '#e2b17e');
+addLabel('UNDERSIZE TO DRYER', -3.7, 3.25, 2.8, '#f1d18a');
 // Animated particles and directional arrows visibly follow the recycle loop into the crusher inlet.
 addFlow([
   [-8.5, 2.55, 2.4],
@@ -533,7 +539,8 @@ const kiln = makeDrum('Rotary Kiln', 'Melakukan proses kalsinasi dan reduksi pad
 conveyorPath([[-3.2, 1.65, 1], [-1.6, 1.85, 1], [0.0, 2.05, 1]], 1.15, M.ore);
 conveyorPath([[5.8, 1.95, 1], [7.3, 2.05, 1], [8.0, 2.1, 1]], 1.1, M.ore);
 conveyorPath([[10.5, 1.9, -7], [11.5, 2.1, -4], [12.3, 2.2, -2]], 0.9, M.coal);
-addFlow([[-3.2, 1.85, 1], [0, 2.3, 1], [5.5, 2.1, 1], [8.3, 2.3, 1], [13, 2.5, 1]], 0xd3a16c, 17, 0.11, 0.14);
+addFlow([[5.5, 2.1, 1], [8.3, 2.3, 1], [10.5, 2.2, 1], [13, 2.5, 1]], 0xe0a24a, 13, 0.11, 0.14); // dried ore to rotary kiln
+addLabel('DRIED ORE', 7.0, 3.65, 2.8, '#f4c66e');
 addFlow([[11.5, 2.0, -7], [12.1, 2.25, -4], [12.6, 2.5, -1.8]], 0x45484b, 8, 0.13, 0.13);
 const cyclone = makeCyclone(18.5, -10);
 const esp = makeESP(7, -12);
@@ -562,7 +569,8 @@ const slag = makeSlagPit(28, 11);
 const matte = makeOptionalMatte(39, -10);
 const warehouse = makeWarehouse(51, -5);
 conveyorPath([[18.4, 2.0, 1], [22.0, 2.0, 1], [24.0, 2.2, 1]], 1.3, M.ore);
-addFlow([[18.5, 2.2, 1], [22, 2.2, 1], [25, 2.8, 1]], 0xd8a16c, 11, 0.1, 0.15);
+addFlow([[18.5, 2.2, 1], [22, 2.2, 1], [25, 2.8, 1]], 0xf08036, 11, 0.1, 0.15); // hot calcine to electric furnace
+addLabel('HOT CALCINE', 22.0, 4.0, 3.0, '#ffb078');
 addPipe([[28.8, 3.1, 1.2], [30.2, 2.8, 1.7], [32.1, 2.5, 2.3]], 0.17, M.molten);
 addFlow([[28.8, 3.0, 1.2], [30.2, 2.7, 1.7], [32.1, 2.45, 2.3]], 0xff9a34, 12, 0.1, 0.13);
 conveyorPath([[32.5, 1.8, 2.5], [35.0, 1.8, 0.2], [37, 1.9, -1]], 0.95, M.darkSteel);
@@ -571,7 +579,7 @@ conveyorPath([[39, 1.5, 0], [41.5, 1.5, 2], [44, 1.6, 5]], 0.95, M.darkSteel);
 conveyorPath([[47, 1.3, 5], [49, 1.3, 1], [51, 1.4, -2]], 1.05, M.green);
 addFlow([[39, 2.0, -1], [41.5, 2.0, 2], [44, 2.0, 5], [47, 1.8, 5], [49, 1.7, 1], [51, 1.7, -2]], 0x55c18d, 14, 0.08, 0.14);
 addPipe([[28.5, 2.2, 2.0], [28.5, 1.8, 5.0], [28.5, 1.3, 8.5]], 0.18, M.refractory);
-addFlow([[28.5, 2.2, 2.0], [28.5, 1.8, 5.0], [28.5, 1.2, 8.5]], 0xc17a50, 9, 0.08, 0.14);
+addFlow([[28.5, 2.2, 2.0], [28.5, 1.8, 5.0], [28.5, 1.2, 8.5]], 0x8c8176, 9, 0.08, 0.14); // separate slag route
 addFlow([[38, 2.0, -1], [39.2, 2.1, -4], [39, 2.0, -8]], 0x9b9b9b, 5, 0.06, 0.1);
 facility('OPSIONAL: NICKEL MATTE 70–78% Ni', 40, 6.1, -13);
 facility('AREA PENGIRIMAN NPI', 51, 6.4, 5);
