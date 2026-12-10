@@ -6,7 +6,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9eafb7);
 scene.fog = new THREE.Fog(0x9eafb7, 90, 180);
 
-const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 260);
+const camera = new THREE.PerspectiveCamera(49, 1, 0.1, 260);
 camera.position.set(48, 42, 57);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
@@ -156,13 +156,13 @@ function facility(name, x, y, z) {
   addLabel(name, x, y, z, '#c8d9e0', true);
 }
 function makeZone(x, z, width, depth, material, edgeColor) {
-  const plane = addMesh(root, new THREE.PlaneGeometry(width, depth), material, [x, 0.025, z], [-Math.PI / 2, 0, 0], false);
+  const plane = addMesh(root, new THREE.PlaneGeometry(width, depth), material, [x, 0.095, z], [-Math.PI / 2, 0, 0], false);
   zoneObjects.push(plane);
   const edge = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(width, 0.04, depth)),
     new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.72 })
   );
-  edge.position.set(x, 0.05, z);
+  edge.position.set(x, 0.105, z);
   root.add(edge); zoneObjects.push(edge);
   return plane;
 }
@@ -239,9 +239,9 @@ function building(x, z, w, h, d, color = 0x71818a, roofColor = 0x43545e) {
   return group;
 }
 function road(x, z, w, d) {
-  addBox(root, x, 0.035, z, w, 0.06, d, M.road);
-  for (let xx = x - w / 2 + 1; xx < x + w / 2; xx += 4) addBox(root, xx, 0.073, z, 1.7, 0.018, 0.12, M.roadLine);
-  for (const side of [-1, 1]) addBox(root, x, 0.07, z + side * (d / 2 - 0.2), w, 0.025, 0.12, M.white);
+  addBox(root, x, 0.13, z, w, 0.06, d, M.road);
+  for (let xx = x - w / 2 + 1; xx < x + w / 2; xx += 4) addBox(root, xx, 0.17, z, 1.7, 0.018, 0.12, M.roadLine);
+  for (const side of [-1, 1]) addBox(root, x, 0.17, z + side * (d / 2 - 0.2), w, 0.025, 0.12, M.white);
 }
 function safetyRail(x1, x2, z, y = 1.15) {
   addBeam(root, [x1, y, z], [x2, y, z], 0.045, M.yellow);
