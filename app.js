@@ -217,8 +217,8 @@ function addFlow(points, color, count = 12, speed = 0.12, radius = 0.14) {
     flowGroup.add(arrow); flowObjects.push(arrow);
   }
 }
-function stockpile(x, z, sx, sz, material = M.ore, seed = 1) {
-  const mound = addSphere(root, x, 0.72, z, sx * 0.48, 1.05, sz * 0.48, material);
+function stockpile(x, z, sx, sz, material = M.ore, seed = 1, parent = root) {
+  const mound = addSphere(parent, x, 0.72, z, sx * 0.48, 1.05, sz * 0.48, material);
   mound.scale.y = 0.92;
   let state = seed;
   const rand = () => { state = (state * 9301 + 49297) % 233280; return state / 233280; };
@@ -226,7 +226,7 @@ function stockpile(x, z, sx, sz, material = M.ore, seed = 1) {
     const px = x + (rand() - 0.5) * sx * 0.9;
     const pz = z + (rand() - 0.5) * sz * 0.9;
     const size = 0.18 + rand() * 0.42;
-    addSphere(root, px, 0.18 + rand() * 0.18, pz, size * 1.25, size * 0.7, size, i % 3 ? material : M.oreLight);
+    addSphere(parent, px, 0.18 + rand() * 0.18, pz, size * 1.25, size * 0.7, size, i % 3 ? material : M.oreLight);
   }
 }
 function building(x, z, w, h, d, color = 0x71818a, roofColor = 0x43545e) {
@@ -263,11 +263,22 @@ function makeTruck(x, z, scale = 1, moving = false, reverse = false) {
     animated.push({ type: 'wheel', obj: hub });
   }
   group.position.set(x, 0, z);
+  group.userData.info = {
+    name: stage === 2 ? 'NPI Product Dispatch Truck' : 'Loading & Transport Truck',
+    description: stage === 2 ? 'Mengangkut produk Nickel Pig Iron dari area gudang menuju area pengiriman.' : 'Mengangkut ROM saprolit dari area penerimaan menuju stockpile dan ROM hopper.',
+    stage,
+    temperature: 'Tidak berlaku',
+    capacity: 'Tidak dicantumkan pada flowsheet',
+    note: ''
+  };
+  pickables.push(group);
   if (moving) animated.push({ type: 'truck', obj: group, baseX: x, baseZ: z, phase: reverse ? 3.1 : 0, direction: reverse ? -1 : 1 });
   return group;
 }
 function makeLoader(x, z) {
   const group = new THREE.Group(); root.add(group); group.position.set(x, 0, z);
+  group.userData.info = { name: 'Loading Equipment / Wheel Loader', description: 'Memuat saprolit dari stockpile ke kendaraan pengangkut atau hopper penerimaan.', stage: 0, temperature: 'Tidak berlaku', capacity: 'Tidak dicantumkan pada flowsheet', note: '' };
+  pickables.push(group);
   addBox(group, 0, 0.72, 0, 2.6, 0.65, 1.45, M.yellow);
   addBox(group, -0.3, 1.45, 0, 1.25, 1.05, 1.25, M.glass);
   for (const side of [-1, 1]) for (const xx of [-0.8, 0.8]) addCylinder(group, xx, 0.48, side * 0.78, 0.38, 0.38, 0.2, M.darkSteel, [Math.PI / 2, 0, 0]);
@@ -463,7 +474,9 @@ building(-34, -8, 8, 5, 7, 0x7c9099, 0x526a76);
 facility('AREA STOCKPILE SAPROLIT', -34, 6.5, -8);
 
 // 01 — Ore preparation and crushing.
-stockpile(-43, 1, 7.5, 6.0, M.ore, 3);
+const romStockpile = equipment('ROM Saprolite Stockpile', 'Area penumpukan awal bijih saprolit ROM sebelum proses loading dan transport menuju crushing plant.', 0, -43, 1, { capacity: '4.000.000 t/tahun', note: 'Ukuran ROM: -300 mm; kadar air: 32%.' });
+stockpile(0, 0, 7.5, 6.0, M.ore, 3, romStockpile);
+addLabel('-300 MM · H₂O 32% · 4.000.000 T/THN', -43, 4.0, 3.5, '#a9d9e7');
 stockpile(-34, 1, 6.5, 5.5, M.oreLight, 5);
 makeLoader(-40, 9);
 makeTruck(-46, 17, 1.15, true);
@@ -531,7 +544,7 @@ addFlow([[28.5, 2.2, 2.0], [28.5, 1.8, 5.0], [28.5, 1.2, 8.5]], 0xc17a50, 9, 0.0
 addFlow([[38, 2.0, -1], [39.2, 2.1, -4], [39, 2.0, -8]], 0x9b9b9b, 5, 0.06, 0.1);
 facility('OPSIONAL: NICKEL MATTE 70–78% Ni', 40, 6.1, -13);
 facility('AREA PENGIRIMAN NPI', 51, 6.4, 5);
-makeTruck(53, 16.8, 0.9, true, true);
+makeTruck(53, 16.8, 0.9, true, true, 2);
 addBox(root, 51, 0.5, 3.5, 10, 0.18, 4.0, M.darkSteel);
 for (let i = 0; i < 5; i++) addBox(root, 48 + i * 1.4, 1.0, 3.5, 1.1, 0.9, 1.4, M.yellow);
 facility('AREA PENYIMPANAN PRODUK', 51, 7.1, -10);
