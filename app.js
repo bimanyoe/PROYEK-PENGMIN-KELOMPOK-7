@@ -304,9 +304,20 @@ function makeApron(x, z) {
   return g;
 }
 function makeJawCrusher(x, z) {
-  const g = equipment('Jaw Crusher', 'Melakukan peremukan primer pada saprolit sebelum proses pemisahan ukuran di vibrating screen.', 0, x, z);
+  const g = equipment(
+    'Jaw Crusher',
+    'Melakukan peremukan primer pada saprolit. Unit ini menerima umpan dari apron feeder serta material oversize +50 mm yang dikembalikan dari vibrating screen untuk diremukkan ulang.',
+    0, x, z,
+    { note: 'Dua jalur umpan: ROM dari apron feeder dan recycle oversize +50 mm dari vibrating screen.' }
+  );
   addBox(g, 0, 1.55, 0, 3.0, 2.7, 2.4, M.yellow);
   addBox(g, 0, 2.92, 0, 2.45, 0.28, 2.0, M.darkSteel);
+  // Feed chute at the top of the crusher; the recycle conveyor discharges into this inlet.
+  addBox(g, 0, 3.18, 0, 1.75, 0.42, 1.75, M.darkSteel);
+  addBeam(g, [-1.0, 3.52, -0.9], [-0.52, 2.88, -0.52], 0.07, M.steel);
+  addBeam(g, [1.0, 3.52, -0.9], [0.52, 2.88, -0.52], 0.07, M.steel);
+  addBeam(g, [-1.0, 3.52, 0.9], [-0.52, 2.88, 0.52], 0.07, M.steel);
+  addBeam(g, [1.0, 3.52, 0.9], [0.52, 2.88, 0.52], 0.07, M.steel);
   addBox(g, -0.75, 1.65, 0, 0.25, 1.9, 1.85, M.steel, [0, 0, -0.16]);
   addBox(g, 0.68, 1.55, 0, 0.25, 1.85, 1.85, M.steel, [0, 0, 0.2]);
   for (const side of [-1, 1]) {
@@ -318,7 +329,12 @@ function makeJawCrusher(x, z) {
   return g;
 }
 function makeScreen(x, z) {
-  const g = equipment('Vibrating Screen', 'Memisahkan undersize berukuran -50 mm dari oversize +50 mm. Oversize dikembalikan ke proses crushing.', 0, x, z, { capacity: 'Undersize -50 mm: 4.000.000 t/tahun', note: 'Oversize +50 mm diarahkan kembali ke jaw crusher.' });
+  const g = equipment(
+    'Vibrating Screen',
+    'Memisahkan undersize -50 mm dan oversize +50 mm. Material oversize dialirkan melalui recycle conveyor kembali ke inlet Jaw Crusher untuk diremukkan ulang hingga memenuhi ukuran produk.',
+    0, x, z,
+    { capacity: 'Undersize -50 mm: 4.000.000 t/tahun', note: 'Oversize +50 mm → recycle conveyor → Jaw Crusher (crushing ulang). Undersize -50 mm → Rotary Dryer.' }
+  );
   const deck = addBox(g, 0, 1.55, 0, 3.9, 0.35, 2.25, M.darkSteel, [0, 0, -0.12]);
   addBox(g, 0, 1.78, 0, 3.55, 0.08, 1.95, M.yellow, [0, 0, -0.12]);
   for (let i = -7; i <= 7; i++) addBeam(g, [-1.55 + i * 0.22, 1.86, -0.85], [-1.55 + i * 0.22, 1.48, 0.85], 0.025, M.steel);
@@ -488,12 +504,27 @@ conveyorPath([[-25, 1.1, 1], [-22.3, 1.0, 1], [-21.5, 1.0, 1]], 1.4, M.ore);
 conveyorPath([[-18.5, 1.1, 1], [-16.8, 1.15, 1]], 1.2, M.ore);
 conveyorPath([[-13.4, 1.25, 1], [-11.3, 1.35, 1]], 1.3, M.ore);
 conveyorPath([[-7.4, 1.55, 1], [-4.6, 1.65, 1], [-3.3, 1.65, 1]], 1.15, M.ore);
-conveyorPath([[-8.5, 2.3, 2.4], [-12.2, 3.0, 4.0], [-15, 3.0, 3.0]], 0.85, M.oreDark);
-addLabel('OVERSIZE +50 MM / RECYCLE', -12.5, 4.3, 5.2, '#f0c17b');
+// Oversize recycle conveyor: screen oversize travels back to the Jaw Crusher feed chute.
+conveyorPath([
+  [-8.5, 2.3, 2.4],
+  [-10.0, 2.9, 4.0],
+  [-12.8, 3.25, 4.0],
+  [-14.8, 3.45, 3.0],
+  [-15.0, 3.45, 1.0]
+], 0.9, M.oreDark);
+addLabel('OVERSIZE +50 MM → JAW CRUSHER', -12.4, 4.65, 5.0, '#f0c17b');
 addLabel('UNDERSIZE -50 MM', -3.7, 3.2, 2.5, '#a9d9e7');
 safetyRail(-23, -17, -1.1, 1.15);
 addFlow([[-24.8, 1.7, 1], [-20.5, 1.5, 1], [-15, 1.8, 1], [-9, 2.1, 1], [-4, 1.9, 1]], 0xd9a36d, 17, 0.14, 0.13);
-addFlow([[-8.3, 2.6, 2.4], [-12.2, 3.2, 4], [-15, 3.1, 3], [-15, 2.4, 1.5]], 0xb98557, 7, 0.11, 0.13);
+// Animated particles and directional arrows visibly follow the recycle loop into the crusher inlet.
+addFlow([
+  [-8.5, 2.55, 2.4],
+  [-10.0, 3.15, 4.0],
+  [-12.8, 3.5, 4.0],
+  [-14.8, 3.7, 3.0],
+  [-15.0, 3.7, 1.0],
+  [-15.0, 3.2, 1.0]
+], 0xb98557, 12, 0.12, 0.13);
 
 // 02 — Drying and calcining.
 const dryer = makeDrum('Rotary Dryer', 'Mengeringkan saprolit hasil crushing hingga kadar air produk bijih kering sekitar 20%.', 1.2, 1, 9.2, 1.35, 1, { capacity: 'Bijih kering: 3.400.000 t/tahun', note: 'Kadar air bijih kering: 20%.' });
