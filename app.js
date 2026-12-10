@@ -421,9 +421,12 @@ function makeCastingLine(x, z) {
 }
 function makeWarehouse(x, z) {
   const g = equipment('Gudang Produk & Dermaga', 'Menyimpan Nickel Pig Iron (NPI) hasil casting dan menyiapkan produk untuk pengiriman.', 2, x, z, { labelY: 7.2, labelZ: 4.4, capacity: 'Produk akhir NPI: 321.528 t/tahun', note: 'Kadar Ni produk: 13,4%.' });
-  addBox(g, 0, 2.7, 0, 11, 5.4, 8, mat(0x617986, 0.8, 0.15));
+  const wall = mat(0x617986, 0.8, 0.15);
+  addBox(g, -5.35, 2.7, 0, 0.3, 5.4, 8, wall);
+  addBox(g, 5.35, 2.7, 0, 0.3, 5.4, 8, wall);
+  addBox(g, 0, 2.7, -3.85, 10.7, 5.4, 0.3, wall);
   addBox(g, 0, 5.45, 0, 11.5, 0.28, 8.5, M.darkSteel);
-  for (const xx of [-3.8, 0, 3.8]) addBox(g, xx, 1.65, 4.02, 1.8, 3.2, 0.12, M.darkSteel);
+  for (const xx of [-4.8, -1.6, 1.6, 4.8]) addBox(g, xx, 2.65, 3.85, 0.22, 5.3, 0.22, M.darkSteel);
   addBox(g, 0, 0.45, 0, 8.8, 0.6, 5.2, M.green);
   for (let i = 0; i < 9; i++) addBox(g, -3.5 + i * 0.85, 0.95, 0, 0.7, 0.55, 0.8, M.oreDark);
   return g;
