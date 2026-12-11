@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import { PointerLockControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
 
 const host = document.getElementById('viewport');
 const scene = new THREE.Scene();
@@ -18,6 +19,30 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 host.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
+const walkControls = new PointerLockControls(camera, renderer.domElement);
+let walkMode = false;
+const walkKeys = { forward: false, backward: false, left: false, right: false, sprint: false };
+walkControls.addEventListener('lock', () => { walkMode = true; controls.enabled = false; });
+walkControls.addEventListener('unlock', () => {
+  walkMode = false;
+  controls.enabled = true;
+  walkKeys.forward = walkKeys.backward = walkKeys.left = walkKeys.right = walkKeys.sprint = false;
+});
+document.addEventListener('keydown', event => {
+  if (!walkMode) return;
+  if (event.code === 'KeyW' || event.code === 'ArrowUp') walkKeys.forward = true;
+  if (event.code === 'KeyS' || event.code === 'ArrowDown') walkKeys.backward = true;
+  if (event.code === 'KeyA' || event.code === 'ArrowLeft') walkKeys.left = true;
+  if (event.code === 'KeyD' || event.code === 'ArrowRight') walkKeys.right = true;
+  if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') walkKeys.sprint = true;
+});
+document.addEventListener('keyup', event => {
+  if (event.code === 'KeyW' || event.code === 'ArrowUp') walkKeys.forward = false;
+  if (event.code === 'KeyS' || event.code === 'ArrowDown') walkKeys.backward = false;
+  if (event.code === 'KeyA' || event.code === 'ArrowLeft') walkKeys.left = false;
+  if (event.code === 'KeyD' || event.code === 'ArrowRight') walkKeys.right = false;
+  if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') walkKeys.sprint = false;
+});
 controls.target.set(0, 1, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
@@ -61,6 +86,23 @@ const M = {
   zoneOrange: new THREE.MeshBasicMaterial({ color: 0xe6a05a, transparent: true, opacity: 0.105, side: THREE.DoubleSide }),
   zoneRed: new THREE.MeshBasicMaterial({ color: 0xd76e61, transparent: true, opacity: 0.105, side: THREE.DoubleSide })
 };
+
+const beltCanvas = document.createElement('canvas');
+beltCanvas.width = 64;
+beltCanvas.height = 256;
+const beltContext = beltCanvas.getContext('2d');
+beltContext.fillStyle = '#d8d0c2';
+beltContext.fillRect(0, 0, 64, 256);
+for (let y = 0; y < 256; y += 32) {
+  beltContext.fillStyle = '#5b6265';
+  beltContext.fillRect(0, y, 64, 17);
+  beltContext.fillStyle = '#a7a19a';
+  beltContext.fillRect(0, y + 17, 64, 3);
+}
+const conveyorTexture = new THREE.CanvasTexture(beltCanvas);
+conveyorTexture.wrapS = THREE.RepeatWrapping;
+conveyorTexture.wrapT = THREE.RepeatWrapping;
+conveyorTexture.colorSpace = THREE.SRGBColorSpace;
 
 const root = new THREE.Group();
 scene.add(root);
@@ -175,7 +217,14 @@ function createConveyorSegment(a, b, width = 1.1, beltMaterial = M.darkSteel) {
   group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), delta.clone().normalize());
   root.add(group);
   addBox(group, 0, 0, 0, width, 0.22, length, M.darkSteel);
-  addBox(group, 0, 0.16, 0, width * 0.78, 0.08, length * 0.96, beltMaterial);
+  const beltMap = conveyorTexture.clone();
+  beltMap.repeat.set(1, Math.max(1, length * 0.42));
+  beltMap.needsUpdate = true;
+  const movingBeltMaterial = beltMaterial.clone();
+  movingBeltMaterial.map = beltMap;
+  movingBeltMaterial.needsUpdate = true;
+  addBox(group, 0, 0.16, 0, width * 0.78, 0.08, length * 0.96, movingBeltMaterial);
+  animated.push({ type: 'belt', texture: beltMap, direction: delta.z >= 0 ? 1 : -1 });
   for (const side of [-1, 1]) {
     addBox(group, side * width * 0.48, 0.28, 0, 0.08, 0.28, length, M.steel);
     for (const zz of [-length * 0.36, length * 0.36]) {
@@ -255,7 +304,10 @@ function makeTruck(x, z, scale = 1, moving = false, reverse = false, stage = 0) 
   addBox(body, -0.72 * scale, 1.55 * scale, 0, 1.38 * scale, 1.05 * scale, 1.55 * scale, M.yellow);
   addBox(body, -0.72 * scale, 1.62 * scale, 0.79 * scale, 0.92 * scale, 0.62 * scale, 0.035, M.glass);
   addBox(body, -0.72 * scale, 1.62 * scale, -0.79 * scale, 0.92 * scale, 0.62 * scale, 0.035, M.glass);
-  addBox(body, 0.9 * scale, 1.45 * scale, 0, 1.35 * scale, 0.85 * scale, 1.52 * scale, M.ore);
+  const bedPivot = new THREE.Group();
+  bedPivot.position.set(0.25 * scale, 1.3 * scale, 0);
+  body.add(bedPivot);
+  addBox(bedPivot, 0.65 * scale, 0.15 * scale, 0, 1.35 * scale, 0.85 * scale, 1.52 * scale, stage === 2 ? M.green : M.ore);
   for (const side of [-1, 1]) for (const wx of [-1.05, 0.85, 1.25]) {
     const wheel = addCylinder(body, wx * scale, 0.48 * scale, side * 0.88 * scale, 0.42 * scale, 0.42 * scale, 0.22 * scale, M.darkSteel, [Math.PI / 2, 0, 0], 18);
     const hub = addCylinder(body, wx * scale, 0.48 * scale, side * 1.02 * scale, 0.16 * scale, 0.16 * scale, 0.04 * scale, M.steel, [Math.PI / 2, 0, 0], 12);
@@ -272,7 +324,22 @@ function makeTruck(x, z, scale = 1, moving = false, reverse = false, stage = 0) 
     note: ''
   };
   pickables.push(group);
-  if (moving) animated.push({ type: 'truck', obj: group, baseX: x, baseZ: z, phase: reverse ? 3.1 : 0, direction: reverse ? -1 : 1 });
+  if (moving) {
+    const routePoints = stage === 2
+      ? [[x, 0, z], [53, 0, 12], [52, 0, 8], [51, 0, 4], [51, 0, -2], [54, 0, -7], [58, 0, -10], [58, 0, 5], [x, 0, z]]
+      : [[x, 0, z], [-44, 0, 15], [-40, 0, 11], [-35, 0, 8], [-30, 0, 5], [-26, 0, 2], [-25, 0, 1], [-28, 0, -3], [-34, 0, -5], [-41, 0, -4], [-47, 0, 3], [x, 0, z]];
+    const route = new THREE.CatmullRomCurve3(routePoints.map(point => new THREE.Vector3(...point)));
+    animated.push({
+      type: 'truckRoute',
+      obj: group,
+      route,
+      bedPivot,
+      progress: 0,
+      speed: stage === 2 ? 0.021 : 0.018,
+      unloadStart: stage === 2 ? -1 : 0.40,
+      unloadEnd: stage === 2 ? -1 : 0.48
+    });
+  }
   return group;
 }
 function makeLoader(x, z) {
@@ -299,7 +366,9 @@ function makeHopper(x, z) {
 function makeApron(x, z) {
   const g = equipment('Apron Feeder', 'Mengatur laju pengumpanan bijih dari ROM hopper menuju jaw crusher.', 0, x, z);
   addBox(g, 0, 0.8, 0, 3.1, 0.25, 1.65, M.darkSteel);
-  for (let i = -5; i <= 5; i++) addCylinder(g, i * 0.26, 0.94, 0, 0.16, 0.16, 1.75, M.steel, [Math.PI / 2, 0, 0], 12);
+  const feederRollers = [];
+  for (let i = -5; i <= 5; i++) feederRollers.push(addCylinder(g, i * 0.26, 0.94, 0, 0.16, 0.16, 1.75, M.steel, [Math.PI / 2, 0, 0], 12));
+  animated.push({ type: 'apron', objects: feederRollers });
   for (let side of [-1, 1]) addBeam(g, [-1.6, 0.1, side * 0.72], [1.6, 0.1, side * 0.72], 0.06, M.yellow);
   return g;
 }
@@ -318,8 +387,9 @@ function makeJawCrusher(x, z) {
   addBeam(g, [1.0, 3.52, -0.9], [0.52, 2.88, -0.52], 0.07, M.steel);
   addBeam(g, [-1.0, 3.52, 0.9], [-0.52, 2.88, 0.52], 0.07, M.steel);
   addBeam(g, [1.0, 3.52, 0.9], [0.52, 2.88, 0.52], 0.07, M.steel);
-  addBox(g, -0.75, 1.65, 0, 0.25, 1.9, 1.85, M.steel, [0, 0, -0.16]);
-  addBox(g, 0.68, 1.55, 0, 0.25, 1.85, 1.85, M.steel, [0, 0, 0.2]);
+  const leftJaw = addBox(g, -0.75, 1.65, 0, 0.25, 1.9, 1.85, M.steel, [0, 0, -0.16]);
+  const rightJaw = addBox(g, 0.68, 1.55, 0, 0.25, 1.85, 1.85, M.steel, [0, 0, 0.2]);
+  animated.push({ type: 'crusherJaw', left: leftJaw, right: rightJaw, baseLeft: -0.16, baseRight: 0.2 });
   for (const side of [-1, 1]) {
     const wheel = addCylinder(g, side * 1.7, 1.65, 0, 0.92, 0.92, 0.22, M.red, [0, 0, Math.PI / 2], 32);
     addCylinder(g, side * 1.83, 1.65, 0, 0.18, 0.18, 0.25, M.yellow, [0, 0, Math.PI / 2], 16);
@@ -591,6 +661,41 @@ facility('AREA TERAK', 28, 5.4, 15);
 addLabel('CALCINE PANAS 800–900 °C', 21.3, 4.5, 4.0, '#f3b878');
 addLabel('NPI 13,4% Ni', 51, 3.5, -1.2, '#9be0bb');
 
+// SUPPORT FACILITIES — separated from the heavy process line and connected by an access road.
+addBox(root, 0, 0.025, -28.25, 116, 0.16, 7.2, M.concrete);
+road(0, -24.15, 116, 2.1);
+building(-52, -28.3, 8.2, 3.6, 4.6, 0x82949a, 0x4d626d);
+facility('ADMINISTRATION', -52, 4.7, -28.3);
+building(-41, -28.3, 8.2, 3.6, 4.6, 0x6d8994, 0x405a66);
+facility('MAIN CONTROL ROOM', -41, 4.7, -28.3);
+building(-30, -28.3, 8.2, 3.4, 4.6, 0x87989b, 0x50646c);
+facility('LABORATORY', -30, 4.5, -28.3);
+building(-19, -28.3, 8.2, 3.5, 4.6, 0x758891, 0x40545e);
+facility('MAINTENANCE WORKSHOP', -19, 4.6, -28.3);
+building(-8, -28.3, 8.2, 3.3, 4.6, 0x71828b, 0x3d5059);
+facility('ELECTRICAL SUBSTATION', -8, 4.4, -28.3);
+building(3, -28.3, 8.2, 3.5, 4.6, 0x7b8c91, 0x4a5b62);
+facility('RAW MATERIAL WAREHOUSE', 3, 4.6, -28.3);
+building(14, -28.3, 8.2, 3.5, 4.6, 0x665f53, 0x383e40);
+facility('COAL STORAGE', 14, 4.6, -28.3);
+stockpile(14, -28.3, 4.2, 2.7, M.coal, 17);
+facility('WATER TREATMENT PLANT', 25, 4.9, -28.3);
+addCylinder(root, 23.4, 1.0, -28.3, 1.25, 1.25, 1.8, M.blueLight, null, 24);
+addCylinder(root, 26.5, 1.0, -28.3, 1.25, 1.25, 1.8, M.blue, null, 24);
+addPipe([[23.4, 1.2, -28.3], [25, 1.6, -28.3], [26.5, 1.2, -28.3]], 0.09, M.blueLight);
+facility('WASTEWATER TREATMENT', 36, 4.9, -28.3);
+addCylinder(root, 34.4, 0.9, -28.3, 1.15, 1.15, 1.6, M.steel, null, 24);
+addCylinder(root, 37.5, 0.9, -28.3, 1.15, 1.15, 1.6, M.steel, null, 24);
+addPipe([[34.4, 1.1, -28.3], [36, 1.5, -28.3], [37.5, 1.1, -28.3]], 0.09, M.blueLight);
+facility('EMPLOYEE PARKING', 48, 4.4, -28.3);
+addBox(root, 48, 0.18, -28.3, 9.2, 0.08, 4.4, M.road);
+for (let i = 0; i < 5; i++) {
+  addBox(root, 44.3 + i * 1.8, 0.24, -28.3, 0.08, 0.025, 3.8, M.roadLine);
+  addBox(root, 44.8 + i * 1.8, 0.42, -28.3, 0.9, 0.36, 1.45, i % 2 ? M.blue : M.white);
+}
+addBox(root, 48, 0.12, -31.2, 9.2, 0.08, 1.0, M.green);
+facility('EMERGENCY ASSEMBLY POINT', 48, 2.0, -31.2);
+
 // Extra process context cards are kept factual to the supplied flowsheet.
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -662,6 +767,12 @@ function focusAt(x, z, distance = 26) {
   controls.update();
 }
 function focusPlant() {
+  exitWalkMode();
+  camera.up.set(0, 1, 0);
+  controls.minDistance = 13;
+  controls.maxDistance = 125;
+  controls.maxPolarAngle = Math.PI * 0.485;
+  document.querySelectorAll('.quick-view').forEach(button => button.classList.remove('active'));
   document.querySelectorAll('[data-focus]').forEach(b => b.classList.remove('selected'));
   document.getElementById('focusPlant').classList.add('selected');
   focusAt(3, 0, 61);
@@ -681,6 +792,58 @@ document.querySelectorAll('[data-focus]').forEach(button => {
 });
 document.getElementById('resetView').addEventListener('click', focusPlant);
 
+function exitWalkMode() {
+  if (walkControls.isLocked) walkControls.unlock();
+  controls.enabled = true;
+}
+function setCameraPreset(mode) {
+  exitWalkMode();
+  document.querySelectorAll('.quick-view').forEach(button => button.classList.remove('active'));
+  camera.up.set(0, 1, 0);
+  controls.minDistance = 13;
+  controls.maxDistance = 125;
+  if (mode === 'top') {
+    camera.up.set(0, 0, -1);
+    controls.maxPolarAngle = Math.PI / 2 - 0.002;
+    controls.target.set(0, 0, 0);
+    camera.position.set(0, 88, 0.01);
+  } else {
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.target.set(0, 1, 0);
+    if (mode === 'iso') camera.position.set(68, 62, 72);
+  }
+  controls.update();
+  const button = document.getElementById(mode === 'top' ? 'topView' : 'isoView');
+  if (button) button.classList.add('active');
+}
+document.getElementById('topView').addEventListener('click', () => setCameraPreset('top'));
+document.getElementById('isoView').addEventListener('click', () => setCameraPreset('iso'));
+document.getElementById('walkView').addEventListener('click', () => {
+  exitWalkMode();
+  camera.up.set(0, 1, 0);
+  camera.position.set(-49, 2.25, 17);
+  camera.lookAt(-25, 2.0, 1);
+  controls.enabled = false;
+  try {
+    walkControls.lock();
+  } catch (error) {
+    controls.enabled = true;
+    console.warn('First-person mode is unavailable in this browser context.', error);
+  }
+});
+document.getElementById('fullScreen').addEventListener('click', async () => {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    else await document.exitFullscreen();
+  } catch (error) {
+    console.warn('Fullscreen is unavailable.', error);
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  document.getElementById('fullScreen').textContent = document.fullscreenElement ? 'EXIT FULLSCREEN' : 'FULLSCREEN';
+});
+setPlaying(true);
+
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
@@ -688,13 +851,28 @@ function animate() {
   if (playing) elapsed += dt * speed;
   animated.forEach(item => {
     if (item.type === 'drum' && playing) item.obj.rotation.x += dt * item.rate * speed;
+    if (item.type === 'belt' && playing) item.texture.offset.y += dt * 0.9 * speed * item.direction;
+    if (item.type === 'apron' && playing) item.objects.forEach(roller => roller.rotation.z += dt * 1.7 * speed);
+    if (item.type === 'crusherJaw' && playing) {
+      const pulse = Math.sin(elapsed * 13) * 0.055;
+      item.left.rotation.z = item.baseLeft + pulse;
+      item.right.rotation.z = item.baseRight - pulse;
+    }
     if (item.type === 'wheel' && playing) item.obj.rotation.x += dt * 1.6 * speed;
     if (item.type === 'roller' && playing) item.obj.rotation.x += dt * 1.2 * speed;
     if (item.type === 'rollers' && playing) item.objects.forEach(roller => roller.rotation.x += dt * 1.25 * speed);
     if (item.type === 'vibrate' && playing) item.obj.position.y = 1.55 + Math.sin(elapsed * 18) * 0.045;
-    if (item.type === 'truck' && playing) {
-      item.obj.position.x = item.baseX + Math.sin(elapsed * 0.18 * item.direction + item.phase) * 5.2;
-      item.obj.position.z = item.baseZ + Math.cos(elapsed * 0.18 * item.direction + item.phase) * 0.6;
+    if (item.type === 'truckRoute' && playing) {
+      item.progress = (item.progress + dt * item.speed * speed) % 1;
+      const position = item.route.getPointAt(item.progress);
+      const tangent = item.route.getTangentAt(item.progress).normalize();
+      item.obj.position.copy(position);
+      item.obj.rotation.y = Math.atan2(tangent.z, -tangent.x);
+      if (item.bedPivot && item.unloadStart >= 0) {
+        const unloading = item.progress >= item.unloadStart && item.progress <= item.unloadEnd;
+        const phase = unloading ? (item.progress - item.unloadStart) / (item.unloadEnd - item.unloadStart) : 0;
+        item.bedPivot.rotation.z = unloading ? Math.sin(phase * Math.PI) * 0.52 : 0;
+      }
     }
     if (item.type === 'hot') item.obj.material.emissiveIntensity = playing ? 2.6 + Math.sin(elapsed * 7) * 0.75 : 1.7;
     if (item.type === 'pulse') item.obj.material.emissiveIntensity = playing ? 2.3 + Math.sin(elapsed * 8) * 0.9 : 1.3;
@@ -710,7 +888,18 @@ function animate() {
     p.mesh.position.copy(p.curve.getPointAt(t));
     p.mesh.scale.setScalar(playing ? 1 : 0.78);
   });
-  controls.update();
+  if (walkMode) {
+    const walkSpeed = dt * (walkKeys.sprint ? 13 : 7);
+    if (walkKeys.forward) walkControls.moveForward(walkSpeed);
+    if (walkKeys.backward) walkControls.moveForward(-walkSpeed);
+    if (walkKeys.left) walkControls.moveRight(-walkSpeed);
+    if (walkKeys.right) walkControls.moveRight(walkSpeed);
+    camera.position.y = 2.25;
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -61, 61);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -31, 31);
+  } else {
+    controls.update();
+  }
   renderer.render(scene, camera);
 }
 function resize() {
