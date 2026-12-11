@@ -308,11 +308,27 @@ function makeTruck(x, z, scale = 1, moving = false, reverse = false, stage = 0) 
   bedPivot.position.set(0.25 * scale, 1.3 * scale, 0);
   body.add(bedPivot);
   addBox(bedPivot, 0.65 * scale, 0.15 * scale, 0, 1.35 * scale, 0.85 * scale, 1.52 * scale, stage === 2 ? M.green : M.ore);
-  for (const side of [-1, 1]) for (const wx of [-1.05, 0.85, 1.25]) {
-    const wheel = addCylinder(body, wx * scale, 0.48 * scale, side * 0.88 * scale, 0.42 * scale, 0.42 * scale, 0.22 * scale, M.darkSteel, [Math.PI / 2, 0, 0], 18);
-    const hub = addCylinder(body, wx * scale, 0.48 * scale, side * 1.02 * scale, 0.16 * scale, 0.16 * scale, 0.04 * scale, M.steel, [Math.PI / 2, 0, 0], 12);
-    animated.push({ type: 'wheel', obj: wheel });
-    animated.push({ type: 'wheel', obj: hub });
+  const truckWheels = [];
+  for (const side of [-1, 1]) {
+    for (const wx of [-1.05, 0.85, 1.25]) {
+      // Wheel pivot sits on the axle. The tire cylinder is turned so its axle
+      // points across the truck (local Z), then the pivot spins around that axle.
+      const wheelPivot = new THREE.Group();
+      wheelPivot.position.set(wx * scale, 0.48 * scale, side * 0.88 * scale);
+      body.add(wheelPivot);
+
+      addCylinder(
+        wheelPivot, 0, 0, 0,
+        0.42 * scale, 0.42 * scale, 0.22 * scale,
+        M.darkSteel, [Math.PI / 2, 0, 0], 24
+      );
+      addCylinder(
+        wheelPivot, 0, 0, side * 0.13 * scale,
+        0.16 * scale, 0.16 * scale, 0.045 * scale,
+        M.steel, [Math.PI / 2, 0, 0], 16
+      );
+      truckWheels.push({ pivot: wheelPivot, radius: 0.42 * scale });
+    }
   }
   group.position.set(x, 0, z);
   group.userData.info = {
@@ -334,6 +350,7 @@ function makeTruck(x, z, scale = 1, moving = false, reverse = false, stage = 0) 
       obj: group,
       route,
       bedPivot,
+      wheels: truckWheels,
       progress: 0,
       speed: stage === 2 ? 0.021 : 0.018,
       unloadStart: stage === 2 ? -1 : 0.40,
@@ -414,21 +431,48 @@ function makeScreen(x, z) {
 }
 function makeDrum(name, description, x, z, length, radius, stage, info = {}) {
   const g = equipment(name, description, stage, x, z, { ...info, labelY: 5.8, labelZ: 3.1 });
-  const drum = new THREE.Group(); g.add(drum);
-  const shell = addCylinder(drum, 0, 2.45, 0, radius, radius, length, M.steel, [0, 0, Math.PI / 2], 40);
+
+  // Put the rotation pivot on the drum centreline, safely above the floor.
+  // The shell and rings are modelled around local Y=0, so rotation about X
+  // spins the cylinder in place instead of swinging its centre underground.
+  const drum = new THREE.Group();
+  drum.position.set(0, 2.45, 0);
+  g.add(drum);
+
+  const shell = addCylinder(
+    drum, 0, 0, 0,
+    radius, radius, length, M.steel, [0, 0, Math.PI / 2], 48
+  );
   shell.material = M.steel;
-  const inner = addCylinder(drum, 0, 2.45, 0, radius * 0.91, radius * 0.91, length * 0.94, M.darkSteel, [0, 0, Math.PI / 2], 32);
+
+  const inner = addCylinder(
+    drum, 0, 0, 0,
+    radius * 0.91, radius * 0.91, length * 0.94,
+    M.darkSteel, [0, 0, Math.PI / 2], 40
+  );
   inner.material = M.darkSteel;
+
   for (const xx of [-length * 0.34, length * 0.34]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.02, 0.16, 10, 40), M.yellow);
-    ring.position.set(xx, 2.45, 0); ring.rotation.y = Math.PI / 2; drum.add(ring);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius * 1.02, 0.16, 10, 48),
+      M.yellow
+    );
+    ring.position.set(xx, 0, 0);
+    ring.rotation.y = Math.PI / 2;
+    drum.add(ring);
+
+    // Support rollers and saddles remain stationary beneath the rotating drum.
     for (const side of [-1, 1]) {
-      const roller = addCylinder(g, xx, 1.2, side * 0.75, 0.28, 0.28, 1.45, M.darkSteel, [Math.PI / 2, 0, 0], 20);
+      const roller = addCylinder(
+        g, xx, 1.2, side * 0.75,
+        0.28, 0.28, 1.45, M.darkSteel, [Math.PI / 2, 0, 0], 20
+      );
       animated.push({ type: 'roller', obj: roller });
     }
     addBox(g, xx, 0.7, 0, 1.25, 0.65, 2.2, M.darkSteel);
   }
-  const motor = addBox(g, -length * 0.18, 0.62, 1.65, 1.35, 0.85, 0.9, M.blue);
+
+  addBox(g, -length * 0.18, 0.62, 1.65, 1.35, 0.85, 0.9, M.blue);
   addCylinder(g, -length * 0.18, 0.62, 1.15, 0.22, 0.22, 0.75, M.yellow, [Math.PI / 2, 0, 0]);
   animated.push({ type: 'drum', obj: drum, rate: stage === 1 ? 0.55 : 0.38 });
   return g;
@@ -858,7 +902,6 @@ function animate() {
       item.left.rotation.z = item.baseLeft + pulse;
       item.right.rotation.z = item.baseRight - pulse;
     }
-    if (item.type === 'wheel' && playing) item.obj.rotation.x += dt * 1.6 * speed;
     if (item.type === 'roller' && playing) item.obj.rotation.x += dt * 1.2 * speed;
     if (item.type === 'rollers' && playing) item.objects.forEach(roller => roller.rotation.x += dt * 1.25 * speed);
     if (item.type === 'vibrate' && playing) item.obj.position.y = 1.55 + Math.sin(elapsed * 18) * 0.045;
@@ -868,6 +911,16 @@ function animate() {
       const tangent = item.route.getTangentAt(item.progress).normalize();
       item.obj.position.copy(position);
       item.obj.rotation.y = Math.atan2(tangent.z, -tangent.x);
+
+      // Roll each wheel according to actual truck travel distance.
+      // Local +Z is the axle direction; the truck's front points along local -X.
+      const travelSpeed = item.route.getLength() * item.speed * speed;
+      if (item.wheels) {
+        item.wheels.forEach(wheel => {
+          wheel.pivot.rotation.z += (travelSpeed / wheel.radius) * dt;
+        });
+      }
+
       if (item.bedPivot && item.unloadStart >= 0) {
         const unloading = item.progress >= item.unloadStart && item.progress <= item.unloadEnd;
         const phase = unloading ? (item.progress - item.unloadStart) / (item.unloadEnd - item.unloadStart) : 0;
