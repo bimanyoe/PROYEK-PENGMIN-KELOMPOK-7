@@ -48,7 +48,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.maxPolarAngle = Math.PI * 0.485;
 controls.minDistance = 13;
-controls.maxDistance = 125;
+controls.maxDistance = 170;
 controls.screenSpacePanning = true;
 
 scene.add(new THREE.HemisphereLight(0xeaf5fa, 0x68727a, 2.0));
@@ -608,8 +608,8 @@ function makeOptionalMatte(x, z) {
 }
 
 // Plant ground, concrete pads and three process zones.
-addMesh(root, new THREE.PlaneGeometry(128, 64), M.ground, [0, -0.12, 0], [-Math.PI / 2, 0, 0], false);
-addBox(root, 0, -0.005, 0, 116, 0.18, 48, M.concrete);
+addMesh(root, new THREE.PlaneGeometry(160, 100), M.ground, [0, -0.12, 0], [-Math.PI / 2, 0, 0], false);
+addBox(root, 0, -0.005, 0, 140, 0.18, 78, M.concrete);
 makeZone(-31, 0, 33, 43, M.zoneBlue, 0x4c9cbd);
 makeZone(7, 0, 39, 43, M.zoneOrange, 0xe3a05d);
 makeZone(42, 0, 35, 43, M.zoneRed, 0xd87568);
@@ -761,6 +761,226 @@ for (let i = 0; i < 5; i++) {
 addBox(root, 48, 0.12, -31.2, 9.2, 0.08, 1.0, M.green);
 facility('EMERGENCY ASSEMBLY POINT', 48, 2.0, -31.2);
 
+// EXPANDED INDUSTRIAL SITE — perimeter, logistics, utilities and realistic surroundings.
+const siteSteel = mat(0x52636b, 0.58, 0.62);
+const siteConcrete = mat(0x899596, 0.92, 0.12);
+const siteGrass = mat(0x667d61, 0.98, 0.02);
+const siteTreeGreen = mat(0x426b4d, 0.96, 0.02);
+const siteTreeLight = mat(0x66875a, 0.96, 0.02);
+const siteWater = new THREE.MeshStandardMaterial({ color: 0x4c91a6, roughness: 0.22, metalness: 0.18, transparent: true, opacity: 0.82 });
+const siteRoof = new THREE.MeshStandardMaterial({ color: 0x91a4aa, roughness: 0.62, metalness: 0.28, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+
+function fenceLineX(x1, x2, z) {
+  addBox(root, (x1 + x2) / 2, 0.12, z, x2 - x1, 0.22, 0.24, siteConcrete);
+  for (const y of [0.38, 1.35, 2.42]) addBeam(root, [x1, y, z], [x2, y, z], 0.045, siteSteel);
+  for (let x = x1; x <= x2 + 0.01; x += 3.2) addCylinder(root, x, 1.28, z, 0.065, 0.065, 2.55, siteSteel, null, 8);
+  for (let x = x1 + 0.6; x < x2; x += 1.05) addBeam(root, [x, 0.28, z], [x, 2.36, z], 0.014, siteSteel);
+  for (let x = x1 + 1.6; x < x2 - 1.4; x += 3.2) {
+    addBeam(root, [x, 0.38, z], [x + 1.5, 2.36, z], 0.012, siteSteel);
+    addBeam(root, [x + 1.5, 0.38, z], [x, 2.36, z], 0.012, siteSteel);
+  }
+}
+function fenceLineZ(x, z1, z2) {
+  addBox(root, x, 0.12, (z1 + z2) / 2, 0.24, 0.22, z2 - z1, siteConcrete);
+  for (const y of [0.38, 1.35, 2.42]) addBeam(root, [x, y, z1], [x, y, z2], 0.045, siteSteel);
+  for (let z = z1; z <= z2 + 0.01; z += 3.2) addCylinder(root, x, 1.28, z, 0.065, 0.065, 2.55, siteSteel, null, 8);
+  for (let z = z1 + 0.6; z < z2; z += 1.05) addBeam(root, [x, 0.28, z], [x, 2.36, z], 0.014, siteSteel);
+  for (let z = z1 + 1.6; z < z2 - 1.4; z += 3.2) {
+    addBeam(root, [x, 0.38, z], [x, 2.36, z + 1.5], 0.012, siteSteel);
+    addBeam(root, [x, 0.38, z + 1.5], [x, 2.36, z], 0.012, siteSteel);
+  }
+}
+function siteTree(x, z, scale = 1) {
+  addCylinder(root, x, 0.95 * scale, z, 0.18 * scale, 0.24 * scale, 1.9 * scale, siteTreeGreen, null, 8);
+  addSphere(root, x, 2.05 * scale, z, 1.05 * scale, 1.3 * scale, 1.0 * scale, siteTreeGreen);
+  addSphere(root, x - 0.52 * scale, 1.85 * scale, z + 0.18 * scale, 0.72 * scale, 0.85 * scale, 0.7 * scale, siteTreeLight);
+  addSphere(root, x + 0.48 * scale, 2.0 * scale, z - 0.22 * scale, 0.72 * scale, 0.92 * scale, 0.72 * scale, siteTreeGreen);
+}
+function siteLamp(x, z, height = 6.2) {
+  addCylinder(root, x, 0.2, z, 0.16, 0.16, 0.4, siteSteel, null, 12);
+  addBeam(root, [x, 0.35, z], [x, height, z], 0.075, siteSteel);
+  addBeam(root, [x, height, z], [x + 0.7, height + 0.2, z], 0.055, siteSteel);
+  const lamp = addSphere(root, x + 0.72, height + 0.18, z, 0.28, 0.12, 0.22, M.white);
+  lamp.material = new THREE.MeshBasicMaterial({ color: 0xffe8b2 });
+}
+function processCanopy(cx, cz, width, depth, height) {
+  const frame = mat(0x53636a, 0.48, 0.72);
+  const xPosts = [];
+  for (let x = -width / 2; x <= width / 2 + 0.01; x += 8) xPosts.push(x);
+  if (xPosts[xPosts.length - 1] < width / 2 - 0.1) xPosts.push(width / 2);
+  for (const dx of xPosts) {
+    for (const dz of [-depth / 2, depth / 2]) {
+      addBeam(root, [cx + dx, 0.2, cz + dz], [cx + dx, height, cz + dz], 0.14, frame);
+      addBeam(root, [cx + dx, height, cz + dz], [cx + dx, height - 0.55, cz], 0.09, frame);
+    }
+    addBeam(root, [cx + dx, height, cz - depth / 2], [cx + dx, height, cz + depth / 2], 0.10, frame);
+  }
+  for (const dz of [-depth / 2, 0, depth / 2]) {
+    addBeam(root, [cx - width / 2, height, cz + dz], [cx + width / 2, height, cz + dz], 0.10, frame);
+  }
+  for (let dz = -depth / 2 + 1.0; dz < depth / 2; dz += 2.8) {
+    addBox(root, cx, height + 0.06, cz + dz, width - 0.2, 0.10, 1.55, siteRoof);
+  }
+  for (let dx = -width / 2 + 4; dx < width / 2; dx += 4) {
+    addBeam(root, [cx + dx, height - 0.12, cz - depth / 2], [cx + dx, height - 0.12, cz + depth / 2], 0.045, frame);
+  }
+}
+function addHydrant(x, z) {
+  addCylinder(root, x, 0.52, z, 0.17, 0.17, 1.0, M.red, null, 12);
+  addCylinder(root, x, 1.05, z, 0.25, 0.25, 0.18, M.red, null, 12);
+  for (const side of [-1, 1]) addCylinder(root, x + side * 0.22, 0.75, z, 0.11, 0.11, 0.2, M.red, [0, 0, Math.PI / 2], 10);
+}
+
+// Perimeter fence and ring road; the front fence has a central vehicle entrance.
+fenceLineX(-72, -6, 42);
+fenceLineX(6, 72, 42);
+fenceLineX(-72, 72, -42);
+fenceLineZ(-72, -42, 42);
+fenceLineZ(72, -42, 42);
+road(0, 47, 142, 5.0);
+road(0, -47, 142, 5.0);
+addBox(root, -75, 0.13, 0, 5.0, 0.06, 84, M.road);
+addBox(root, 75, 0.13, 0, 5.0, 0.06, 84, M.road);
+for (let z = -39; z <= 39; z += 8) {
+  addBox(root, -75, 0.17, z, 0.12, 0.018, 2.2, M.roadLine);
+  addBox(root, 75, 0.17, z, 0.12, 0.018, 2.2, M.roadLine);
+}
+addBox(root, 0, 0.14, 34.0, 8.8, 0.07, 26.0, M.road);
+addBox(root, -4.0, 0.18, 34.0, 0.12, 0.018, 25.0, M.white);
+addBox(root, 4.0, 0.18, 34.0, 0.12, 0.018, 25.0, M.white);
+for (let z = 23; z < 45; z += 4.5) addBox(root, 0, 0.185, z, 0.14, 0.02, 2.1, M.roadLine);
+
+// Main gate, security office, access-control barrier and plant sign.
+building(-10.2, 38.2, 5.8, 3.2, 4.8, 0x7e9299, 0x34464f);
+addBox(root, -11.55, 1.85, 35.76, 1.5, 1.15, 0.08, M.glass);
+addBox(root, -9.0, 1.85, 35.76, 1.1, 1.15, 0.08, M.glass);
+addBox(root, -10.2, 1.0, 35.73, 0.8, 1.8, 0.08, M.darkSteel);
+facility('POS KEAMANAN / SECURITY GATE', -10.2, 4.8, 35.5);
+for (const x of [-7.0, 7.0]) {
+  addBox(root, x, 2.9, 42.0, 0.7, 5.8, 0.8, siteSteel);
+  addBox(root, x, 5.9, 42.0, 0.95, 0.35, 1.0, M.yellow);
+}
+addBox(root, 0, 5.55, 42.0, 14.7, 0.85, 0.65, M.darkSteel);
+addBox(root, 0, 5.58, 41.63, 13.7, 0.52, 0.08, M.blue);
+facility('NICKEL LATERITE PROCESSING PLANT', 0, 7.1, 41.0);
+const gateBarrier = new THREE.Group();
+gateBarrier.position.set(-5.3, 2.25, 41.0);
+root.add(gateBarrier);
+addCylinder(gateBarrier, 0, -1.0, 0, 0.3, 0.3, 2.0, M.darkSteel, null, 12);
+addBox(gateBarrier, 2.4, 0, 0, 4.8, 0.16, 0.16, M.white, [0, 0, -0.45]);
+for (let i = 0; i < 5; i++) addBox(gateBarrier, 0.55 + i * 0.82, 0, -0.06, 0.34, 0.18, 0.19, M.red, [0, 0, -0.45]);
+for (let x = -5.2; x <= 5.2; x += 2.6) addCylinder(root, x, 0.55, 38.8, 0.22, 0.22, 1.1, M.yellow, null, 10);
+
+// Truck weighbridge, scale kiosk and lane guidance.
+addBox(root, 0, 0.25, 29.5, 5.4, 0.34, 9.2, M.darkSteel);
+addBox(root, 0, 0.44, 29.5, 4.9, 0.08, 8.7, M.steel);
+for (const x of [-2.25, 2.25]) addBox(root, x, 0.52, 29.5, 0.12, 0.08, 8.0, M.yellow);
+building(5.7, 30.0, 3.8, 2.6, 3.6, 0x82979d, 0x415762);
+addBox(root, 5.7, 1.55, 28.13, 1.3, 0.9, 0.08, M.glass);
+facility('JEMBATAN TIMBANG / WEIGHBRIDGE', 0, 3.0, 24.8);
+
+// Process shelters: open steel frames with translucent roof panels keep machinery visible.
+processCanopy(-3.0, 1.0, 50, 13.5, 9.0);
+processCanopy(35.0, 2.0, 25.0, 17.0, 12.0);
+facility('CRUSHING & DRYING PROCESS SHED', -3.0, 10.2, 8.8);
+facility('SMELTING & CASTING PROCESS SHED', 35.0, 13.1, 10.5);
+
+// Elevated pipe rack and service lines behind the process equipment.
+for (const x of [-3, 5, 13, 21]) {
+  for (const z of [-18.0, -15.8]) addBeam(root, [x, 0.2, z], [x, 5.9, z], 0.13, siteSteel);
+  addBeam(root, [x, 5.9, -18.0], [x, 5.9, -15.8], 0.11, siteSteel);
+}
+for (const y of [4.9, 5.35, 5.8]) {
+  const pipeColor = y < 5.1 ? M.blue : (y < 5.6 ? M.yellowDark : M.steel);
+  addPipe([[-3, y, -16.9], [4, y + 0.12, -16.9], [13, y + 0.12, -16.9], [21, y, -16.9]], 0.13, pipeColor);
+}
+
+// Utility yard: cooling-water cells, fuel storage, firewater tank and fire pump house.
+addBox(root, 56.5, 0.16, -15.0, 15.5, 0.28, 10.5, siteConcrete);
+for (const x of [51.5, 56.5, 61.5]) {
+  addCylinder(root, x, 1.65, -15.0, 1.45, 1.15, 3.0, M.white, null, 24);
+  addCylinder(root, x, 3.18, -15.0, 1.5, 1.5, 0.22, M.darkSteel, null, 24);
+  addCylinder(root, x, 3.38, -15.0, 0.95, 0.95, 0.18, M.blue, null, 24);
+  for (let blade = 0; blade < 4; blade++) {
+    const angle = blade * Math.PI / 2;
+    addBox(root, x + Math.cos(angle) * 0.48, 3.55, -15.0 + Math.sin(angle) * 0.48, 0.95, 0.06, 0.16, M.steel, [0, -angle, 0]);
+  }
+}
+facility('COOLING WATER TOWER CELLS', 56.5, 5.2, -15.0);
+
+addBox(root, 60.5, 0.18, -34.0, 13.8, 0.34, 8.4, siteConcrete);
+for (const x of [56.2, 61.0, 65.8]) {
+  addCylinder(root, x, 2.45, -34.0, 1.75, 1.75, 4.35, M.white, null, 32);
+  addCylinder(root, x, 4.7, -34.0, 1.78, 1.78, 0.18, M.darkSteel, null, 32);
+  addCylinder(root, x, 4.86, -34.0, 1.45, 1.45, 0.14, M.steel, null, 32);
+  addBeam(root, [x + 1.25, 0.35, -34.0], [x + 1.25, 4.0, -34.0], 0.055, M.yellow);
+}
+addBox(root, 60.5, 0.55, -38.1, 14.0, 0.9, 0.22, M.yellow);
+addBox(root, 60.5, 0.55, -29.9, 14.0, 0.9, 0.22, M.yellow);
+addBox(root, 53.6, 0.55, -34.0, 0.22, 0.9, 8.2, M.yellow);
+addBox(root, 67.4, 0.55, -34.0, 0.22, 0.9, 8.2, M.yellow);
+facility('FUEL STORAGE TANK FARM', 60.5, 6.0, -34.0);
+
+addCylinder(root, 60.0, 2.6, -26.0, 2.2, 2.2, 4.8, M.blue, null, 32);
+addCylinder(root, 60.0, 5.05, -26.0, 2.15, 2.15, 0.22, M.darkSteel, null, 32);
+facility('FIREWATER TANK', 60.0, 6.4, -22.8);
+building(35.8, -34.0, 6.5, 3.2, 5.0, 0x718891, 0x3c515c);
+facility('FIRE PUMP HOUSE', 35.8, 5.0, -38.2);
+
+// Electrical transformer yard with busbars and transformer cooling fins.
+addBox(root, -62.0, 0.14, -15.8, 12.0, 0.22, 8.0, siteConcrete);
+for (const x of [-65.5, -61.5, -57.5]) {
+  addBox(root, x, 1.1, -15.8, 2.4, 1.8, 2.0, M.yellowDark);
+  for (let fin = -3; fin <= 3; fin++) addBox(root, x + fin * 0.22, 1.15, -14.65, 0.08, 1.35, 0.12, M.steel);
+  for (const z of [-16.5, -15.3]) {
+    addCylinder(root, x, 2.35, z, 0.18, 0.18, 0.85, M.white, null, 10);
+    addCylinder(root, x, 2.85, z, 0.24, 0.24, 0.16, M.steel, null, 10);
+  }
+}
+for (const x of [-67.2, -56.8]) addBeam(root, [x, 4.0, -19.3], [x, 4.0, -12.3], 0.08, siteSteel);
+addBeam(root, [-67.2, 4.0, -15.8], [-56.8, 4.0, -15.8], 0.08, siteSteel);
+facility('TRANSFORMER & SWITCHYARD', -62.0, 5.0, -20.2);
+
+// Fire station, first-aid point and maintenance laydown yard.
+building(-47.5, -14.2, 7.8, 3.8, 6.0, 0x9a9d91, 0x48565b);
+addBox(root, -49.5, 1.3, -17.25, 1.5, 2.0, 0.12, M.red);
+addBox(root, -47.0, 1.3, -17.25, 1.5, 2.0, 0.12, M.white);
+facility('FIRE STATION / FIRST AID', -47.5, 5.3, -14.2);
+addBox(root, -30.0, 0.16, -14.0, 12.0, 0.25, 7.0, siteConcrete);
+for (let i = 0; i < 5; i++) addCylinder(root, -34.5 + i * 2.0, 0.85, -14.0, 0.42, 0.42, 1.25, M.darkSteel, [Math.PI / 2, 0, 0], 16);
+facility('MAINTENANCE LAYDOWN / SPARE PARTS', -30.0, 3.4, -18.0);
+
+// Stormwater retention pond and drainage channel.
+addMesh(root, new THREE.CircleGeometry(5.0, 40), siteWater, [-61.0, 0.18, 1.0], [-Math.PI / 2, 0, 0], false);
+const pondRim = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.24, 8, 48), siteConcrete);
+pondRim.rotation.x = Math.PI / 2;
+pondRim.position.set(-61.0, 0.23, 1.0);
+root.add(pondRim);
+addPipe([[-56.0, 0.55, 1.0], [-52.0, 0.55, 1.0], [-48.0, 0.55, -2.0]], 0.16, M.blue);
+facility('STORMWATER RETENTION POND', -61.0, 3.8, 7.0);
+addBox(root, 0, 0.09, -39.5, 128, 0.12, 0.38, M.blueLight);
+addBox(root, -68.0, 0.09, 0, 0.38, 0.12, 72, M.blueLight);
+addBox(root, 68.0, 0.09, 0, 0.38, 0.12, 72, M.blueLight);
+
+// Perimeter lighting, fire hydrants, landscaping and distant industrial site context.
+for (let x = -60; x <= 60; x += 20) {
+  siteLamp(x, 35.0, 6.4);
+  siteLamp(x, -35.0, 6.4);
+}
+for (let z = -30; z <= 30; z += 15) {
+  siteLamp(-67.0, z, 5.8);
+  siteLamp(67.0, z, 5.8);
+}
+for (const x of [-55, -35, -15, 15, 35, 55]) addHydrant(x, 20.0);
+for (const x of [-54, -30, -6, 18, 42, 60]) addHydrant(x, -20.0);
+for (const [x, z, s] of [
+  [-78, -36, 1.05], [-78, -24, 0.9], [-78, -10, 1.1], [-78, 8, 0.95], [-78, 27, 1.05],
+  [78, -35, 1.0], [78, -18, 0.9], [78, 1, 1.05], [78, 20, 0.95], [78, 36, 1.0]
+]) siteTree(x, z, s);
+addSphere(root, -72, -0.3, -47, 5.0, 0.65, 2.5, siteGrass);
+addSphere(root, 72, -0.3, 47, 5.0, 0.65, 2.5, siteGrass);
+addSphere(root, 72, -0.3, -47, 5.0, 0.65, 2.5, siteGrass);
+
 // Extra process context cards are kept factual to the supplied flowsheet.
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -835,12 +1055,12 @@ function focusPlant() {
   exitWalkMode();
   camera.up.set(0, 1, 0);
   controls.minDistance = 13;
-  controls.maxDistance = 125;
+  controls.maxDistance = 170;
   controls.maxPolarAngle = Math.PI * 0.485;
   document.querySelectorAll('.quick-view').forEach(button => button.classList.remove('active'));
   document.querySelectorAll('[data-focus]').forEach(b => b.classList.remove('selected'));
   document.getElementById('focusPlant').classList.add('selected');
-  focusAt(3, 0, 61);
+  focusAt(3, 0, 82);
 }
 document.getElementById('focusPlant').addEventListener('click', focusPlant);
 document.querySelectorAll('[data-focus]').forEach(button => {
@@ -866,7 +1086,7 @@ function setCameraPreset(mode) {
   document.querySelectorAll('.quick-view').forEach(button => button.classList.remove('active'));
   camera.up.set(0, 1, 0);
   controls.minDistance = 13;
-  controls.maxDistance = 125;
+  controls.maxDistance = 170;
   if (mode === 'top') {
     camera.up.set(0, 0, -1);
     controls.maxPolarAngle = Math.PI / 2 - 0.002;
@@ -969,8 +1189,8 @@ function animate() {
     if (walkKeys.left) walkControls.moveRight(-walkSpeed);
     if (walkKeys.right) walkControls.moveRight(walkSpeed);
     camera.position.y = 2.25;
-    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -61, 61);
-    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -31, 31);
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -76, 76);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -46, 46);
   } else {
     controls.update();
   }
