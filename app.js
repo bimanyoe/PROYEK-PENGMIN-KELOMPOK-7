@@ -461,11 +461,30 @@ function makeDrum(name, description, x, z, length, radius, stage, info = {}) {
     ring.rotation.y = Math.PI / 2;
     drum.add(ring);
 
-    // Support rollers and saddles remain stationary beneath the rotating drum.
+    // Longitudinal lifter ribs make the drum's rotation visibly readable.
+    // They are attached to the drum, so they rotate in place with its shell.
+    for (let ribIndex = 0; ribIndex < 8; ribIndex++) {
+      const angle = (ribIndex / 8) * Math.PI * 2;
+      const rib = addBox(
+        drum,
+        0,
+        Math.cos(angle) * (radius + 0.025),
+        Math.sin(angle) * (radius + 0.025),
+        length * 0.92,
+        0.105,
+        0.105,
+        M.yellowDark,
+        [angle, 0, 0]
+      );
+      rib.castShadow = true;
+    }
+
+    // Support rollers stay under the drum. Their axes run parallel to the
+    // drum axis (X), and they spin on that same axis as the drum turns.
     for (const side of [-1, 1]) {
       const roller = addCylinder(
         g, xx, 1.2, side * 0.75,
-        0.28, 0.28, 1.45, M.darkSteel, [Math.PI / 2, 0, 0], 20
+        0.28, 0.28, 1.45, M.darkSteel, [0, 0, Math.PI / 2], 24
       );
       animated.push({ type: 'roller', obj: roller });
     }
@@ -474,7 +493,9 @@ function makeDrum(name, description, x, z, length, radius, stage, info = {}) {
 
   addBox(g, -length * 0.18, 0.62, 1.65, 1.35, 0.85, 0.9, M.blue);
   addCylinder(g, -length * 0.18, 0.62, 1.15, 0.22, 0.22, 0.75, M.yellow, [Math.PI / 2, 0, 0]);
-  animated.push({ type: 'drum', obj: drum, rate: stage === 1 ? 0.55 : 0.38 });
+  // Rotate only around the drum's longitudinal X axis. Its centre stays fixed
+  // at y=2.45, so neither the dryer nor kiln can dip below the floor.
+  animated.push({ type: 'drum', obj: drum, rate: stage === 1 ? 0.72 : 0.58 });
   return g;
 }
 function makeCoalFeed(x, z) {
@@ -902,7 +923,7 @@ function animate() {
       item.left.rotation.z = item.baseLeft + pulse;
       item.right.rotation.z = item.baseRight - pulse;
     }
-    if (item.type === 'roller' && playing) item.obj.rotation.x += dt * 1.2 * speed;
+    if (item.type === 'roller' && playing) item.obj.rotation.x -= dt * 1.2 * speed;
     if (item.type === 'rollers' && playing) item.objects.forEach(roller => roller.rotation.x += dt * 1.25 * speed);
     if (item.type === 'vibrate' && playing) item.obj.position.y = 1.55 + Math.sin(elapsed * 18) * 0.045;
     if (item.type === 'truckRoute' && playing) {
